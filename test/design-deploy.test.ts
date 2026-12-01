@@ -551,4 +551,35 @@ describe('design evaluate', () => {
     expect(error.code).toBe('VALIDATION_ERROR');
     expect(calls).toHaveLength(0);
   });
+
+  it('rejects extra positional arguments on deploy, undeploy, and evaluate', async () => {
+    for (const sub of ['deploy', 'undeploy', 'evaluate']) {
+      const calls = server({});
+      const error = await failure([sub, 'my', 'design']);
+      expect(error.code).toBe('VALIDATION_ERROR');
+      expect(error.message).toContain(
+        `mesheryctl-axi design ${sub} accepts at most one positional argument`,
+      );
+      expect(calls).toHaveLength(0);
+    }
+  });
+
+  it('supports -- separator before leading-dash design names on deploy and evaluate', async () => {
+    const dashDesign = { ...demoApp, name: '--dash-design' };
+    const calls = server({ designs: [dashDesign] });
+    await designCommand(['deploy', '--', '--dash-design']);
+    expect(calls[0].url.searchParams.get('search')).toBe('--dash-design');
+
+    const evalCalls = server({ designs: [dashDesign] });
+    await designCommand(['evaluate', '--', '--dash-design']);
+    expect(evalCalls[0].url.searchParams.get('search')).toBe('--dash-design');
+
+    for (const flagName of ['--context', '--dry-run', '--dry-run=false']) {
+      const flagDesign = { ...demoApp, name: flagName };
+      const flagCalls = server({ designs: [flagDesign] });
+      await designCommand(['deploy', '--', flagName]);
+      expect(flagCalls[0].url.searchParams.get('search')).toBe(flagName);
+      expect(deployCall(flagCalls)?.url.searchParams.has('dryRun')).toBe(false);
+    }
+  });
 });

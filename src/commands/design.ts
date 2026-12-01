@@ -1,11 +1,5 @@
 import { parse as parseYaml } from 'yaml';
-import {
-  getFlag,
-  getPositional,
-  getSinglePositional,
-  hasFlag,
-  rejectUnknownFlags,
-} from '../args.js';
+import { getFlag, getSinglePositional, hasFlag, rejectUnknownFlags } from '../args.js';
 import { AxiError, AxiPartialFailureError, mapMesheryctlError } from '../errors.js';
 import { selectFields } from '../fields.js';
 import { asObject, mesheryctlExec, mesheryctlJson, mesheryctlRaw } from '../mesheryctl.js';
@@ -595,18 +589,20 @@ export function dryRunRows(
 
 /** `design deploy` and `design undeploy`, including `--dry-run`. */
 async function runDeployment(args: string[], action: 'deploy' | 'undeploy'): Promise<string> {
-  const ref = getPositional(args, 0, ['--context']);
+  const ref = getSinglePositional(args, ['--context'], `design ${action}`);
   if (!ref) {
     throw new AxiError(
       `Design name or ID is required: mesheryctl-axi design ${action} <name|id>`,
       'VALIDATION_ERROR',
     );
   }
-  const contextFlag = flagValue(args, ['--context'], action);
+  const sepIndex = args.indexOf('--');
+  const flagArgs = sepIndex === -1 ? args : args.slice(0, sepIndex);
+  const contextFlag = flagValue(flagArgs, ['--context'], action);
   // --dry-run is a bare boolean flag, like --full: the --dry-run=<value> form
   // passes flag validation but hasFlag would read it as "not a dry run", so
   // reject it here rather than silently running a real deploy.
-  const dryRunValue = args.find((arg) => arg.startsWith('--dry-run='));
+  const dryRunValue = flagArgs.find((arg) => arg.startsWith('--dry-run='));
   if (dryRunValue) {
     throw new AxiError(
       `${dryRunValue} is invalid; --dry-run does not take a value`,
@@ -614,7 +610,7 @@ async function runDeployment(args: string[], action: 'deploy' | 'undeploy'): Pro
       ['mesheryctl-axi design deploy <name|id> --dry-run'],
     );
   }
-  const dryRun = action === 'deploy' && hasFlag(args, '--dry-run');
+  const dryRun = action === 'deploy' && hasFlag(flagArgs, '--dry-run');
 
   const design = await resolveDesign(ref);
   const context = await resolveK8sContext(contextFlag);
@@ -687,7 +683,7 @@ function evaluationRow(action: Record<string, unknown>): Record<string, unknown>
 
 /** `design evaluate <name|id>`: run relationship evaluation and report its actions. */
 async function evaluateDesign(args: string[]): Promise<string> {
-  const ref = getPositional(args);
+  const ref = getSinglePositional(args, [], 'design evaluate');
   if (!ref) {
     throw new AxiError(
       'Design name or ID is required: mesheryctl-axi design evaluate <name|id>',
