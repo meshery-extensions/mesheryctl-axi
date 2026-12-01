@@ -573,5 +573,13 @@ describe('design evaluate', () => {
     const evalCalls = server({ designs: [dashDesign] });
     await designCommand(['evaluate', '--', '--dash-design']);
     expect(evalCalls[0].url.searchParams.get('search')).toBe('--dash-design');
+
+    for (const flagName of ['--context', '--dry-run', '--dry-run=false']) {
+      const flagDesign = { ...demoApp, name: flagName };
+      const flagCalls = server({ designs: [flagDesign] });
+      await designCommand(['deploy', '--', flagName]);
+      expect(flagCalls[0].url.searchParams.get('search')).toBe(flagName);
+      expect(deployCall(flagCalls)?.url.searchParams.has('dryRun')).toBe(false);
+    }
   });
 });
