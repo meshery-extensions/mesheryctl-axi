@@ -1,11 +1,5 @@
 import { parse as parseYaml } from 'yaml';
-import {
-  getFlag,
-  getPositional,
-  getSinglePositional,
-  hasFlag,
-  rejectUnknownFlags,
-} from '../args.js';
+import { getFlag, getSinglePositional, hasFlag, rejectUnknownFlags } from '../args.js';
 import { AxiError, AxiPartialFailureError, mapMesheryctlError } from '../errors.js';
 import { selectFields } from '../fields.js';
 import { asObject, mesheryctlExec, mesheryctlJson, mesheryctlRaw } from '../mesheryctl.js';
@@ -595,7 +589,7 @@ export function dryRunRows(
 
 /** `design deploy` and `design undeploy`, including `--dry-run`. */
 async function runDeployment(args: string[], action: 'deploy' | 'undeploy'): Promise<string> {
-  const ref = getPositional(args, 0, ['--context']);
+  const ref = getSinglePositional(args, ['--context'], `design ${action}`);
   if (!ref) {
     throw new AxiError(
       `Design name or ID is required: mesheryctl-axi design ${action} <name|id>`,
@@ -687,7 +681,7 @@ function evaluationRow(action: Record<string, unknown>): Record<string, unknown>
 
 /** `design evaluate <name|id>`: run relationship evaluation and report its actions. */
 async function evaluateDesign(args: string[]): Promise<string> {
-  const ref = getPositional(args);
+  const ref = getSinglePositional(args, [], 'design evaluate');
   if (!ref) {
     throw new AxiError(
       'Design name or ID is required: mesheryctl-axi design evaluate <name|id>',
