@@ -18,6 +18,19 @@ describe('field selection', () => {
     expect(selectFields(['--full'], compact, full, 'connection list')).toBe(full);
   });
 
+  it.each(['--fields', '--fields=created', '--full', '--full=true'])(
+    'treats %s after -- as a positional argument',
+    (name) => {
+      expect(selectFields(['--', name], compact, full, 'design view')).toBe(compact);
+    },
+  );
+
+  it('honors --fields before -- when the positional argument looks like a flag', () => {
+    expect(
+      selectFields(['--fields=created', '--', '--full'], compact, full, 'design view'),
+    ).toEqual([full[2]]);
+  });
+
   it.each([
     ['unknown field', ['--fields', 'bogus']],
     ['missing field value', ['--fields']],

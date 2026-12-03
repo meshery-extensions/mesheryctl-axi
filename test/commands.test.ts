@@ -951,4 +951,17 @@ describe('view and content positional arguments', () => {
       expect(calledArgs).toContain('Pod Liveness');
     },
   );
+
+  it.each(commands.filter(([, sub]) => sub === 'view'))(
+    '%s %s forwards a flag-like name as a literal',
+    async (domain, sub, command) => {
+      let calledArgs: string[] = [];
+      setMesheryctlRunner(async (_bin, args) => {
+        calledArgs = args;
+        return ok('{"name":"--fields"}');
+      });
+      await command([sub, '--', '--fields']);
+      expect(calledArgs).toEqual([domain, 'view', '--output-format', 'json', '--', '--fields']);
+    },
+  );
 });

@@ -2,7 +2,13 @@ import { parse as parseYaml } from 'yaml';
 import { getFlag, getSinglePositional, hasFlag, rejectUnknownFlags } from '../args.js';
 import { AxiError, AxiPartialFailureError, mapMesheryctlError } from '../errors.js';
 import { selectFields } from '../fields.js';
-import { asObject, mesheryctlExec, mesheryctlJson, mesheryctlRaw } from '../mesheryctl.js';
+import {
+  asObject,
+  mesheryctlExec,
+  mesheryctlJson,
+  mesheryctlRaw,
+  mesheryctlViewArgv,
+} from '../mesheryctl.js';
 import { API } from '../paths.js';
 import {
   listQueryFromFlags,
@@ -135,7 +141,7 @@ export function designImportArgv(file: string, sourceType?: string, name?: strin
  * Exported so the mesheryctl contract suite can check it against a real binary.
  */
 export function designViewArgv(name: string, format: string): string[] {
-  return ['design', 'view', name, '--output-format', format];
+  return mesheryctlViewArgv('design', name, format);
 }
 
 /** Map a design from mesheryctl or Meshery Server onto the wrapper's snake_case fields. */

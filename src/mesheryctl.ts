@@ -29,6 +29,13 @@ export function resolveMesheryctlBin(): string {
   return fromEnv && fromEnv.length > 0 ? fromEnv : 'mesheryctl';
 }
 
+/** Build a view command while keeping leading-dash targets literal. */
+export function mesheryctlViewArgv(resource: string, target: string, format: string): string[] {
+  const output = ['--output-format', format];
+  if (target.startsWith('-')) return [resource, 'view', ...output, '--', target];
+  return [resource, 'view', target, ...output];
+}
+
 function missingMesheryctlError(): AxiError {
   const overridden = process.env['MESHERYCTL_BIN']?.trim();
   if (overridden) {

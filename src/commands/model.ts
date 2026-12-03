@@ -1,7 +1,7 @@
 import { getFlag, getSinglePositional, rejectUnknownFlags } from '../args.js';
 import { AxiError } from '../errors.js';
 import { selectFields } from '../fields.js';
-import { asObject, mesheryctlExec, mesheryctlJson } from '../mesheryctl.js';
+import { asObject, mesheryctlExec, mesheryctlJson, mesheryctlViewArgv } from '../mesheryctl.js';
 import { API } from '../paths.js';
 import { listQueryFromFlags, listTotal, nextPage, serverGetJson } from '../server.js';
 import { getSuggestions } from '../suggestions.js';
@@ -59,7 +59,7 @@ const viewSchema: FieldDef[] = [
  * Exported so the mesheryctl contract suite can check it against a real binary.
  */
 export function modelViewArgv(name: string, format: string): string[] {
-  return ['model', 'view', name, '--output-format', format];
+  return mesheryctlViewArgv('model', name, format);
 }
 
 function normalizeModel(item: Record<string, unknown>): Record<string, unknown> {
