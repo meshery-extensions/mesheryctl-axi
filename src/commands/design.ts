@@ -1,7 +1,7 @@
 import { parse as parseYaml } from 'yaml';
 import { getFlag, getSinglePositional, hasFlag, rejectUnknownFlags } from '../args.js';
 import { AxiError, AxiPartialFailureError, mapMesheryctlError } from '../errors.js';
-import { selectFields } from '../fields.js';
+import { selectFields, selectViewFields } from '../fields.js';
 import {
   asObject,
   mesheryctlExec,
@@ -196,7 +196,7 @@ async function listDesigns(args: string[]): Promise<string> {
 
 /** `design view <name>`: one design's metadata, rendered as TOON. */
 async function viewDesign(args: string[]): Promise<string> {
-  const schema = selectFields(args, viewSchema, viewSchema, 'design view');
+  const schema = selectViewFields(args, viewSchema, viewSchema, 'design view');
   const name = getSinglePositional(args, ['--fields'], 'design view');
   if (!name) {
     throw new AxiError(
@@ -224,7 +224,7 @@ async function contentDesign(args: string[]): Promise<string> {
   if (format !== 'yaml' && format !== 'json') {
     throw new AxiError(`--format must be yaml or json (got ${format})`, 'VALIDATION_ERROR');
   }
-  const raw = await mesheryctlExec(designViewArgv(name, format));
+  const raw = await mesheryctlExec(['design', 'view', name, '--output-format', format]);
   return raw.endsWith('\n') ? raw : `${raw}\n`;
 }
 

@@ -2,6 +2,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { main } from '../src/cli.js';
 import { componentCommand } from '../src/commands/component.js';
 import { connectionCommand } from '../src/commands/connection.js';
 import { designCommand } from '../src/commands/design.js';
@@ -953,14 +954,19 @@ describe('view and content positional arguments', () => {
   );
 
   it.each(commands.filter(([, sub]) => sub === 'view'))(
-    '%s %s forwards a flag-like name as a literal',
-    async (domain, sub, command) => {
+    '%s %s forwards a flag-like name as a literal through the CLI',
+    async (domain, sub) => {
       let calledArgs: string[] = [];
       setMesheryctlRunner(async (_bin, args) => {
         calledArgs = args;
         return ok('{"name":"--fields"}');
       });
-      await command([sub, '--', '--fields']);
+      const previousExitCode = process.exitCode;
+      try {
+        await main({ argv: [domain, sub, '--', '--fields'], stdout: { write: () => true } });
+      } finally {
+        process.exitCode = previousExitCode;
+      }
       expect(calledArgs).toEqual([domain, 'view', '--output-format', 'json', '--', '--fields']);
     },
   );

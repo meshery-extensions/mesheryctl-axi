@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { selectFields } from '../src/fields.js';
+import { selectFields, selectViewFields } from '../src/fields.js';
 import { field } from '../src/toon.js';
 
 const compact = [field('id'), field('name')];
@@ -14,6 +14,12 @@ describe('field selection', () => {
     ]);
   });
 
+  it('preserves list field projection after --', () => {
+    expect(selectFields(['--', '--fields=name'], compact, full, 'design list')).toEqual([
+      compact[1],
+    ]);
+  });
+
   it('uses the full known schema with --full', () => {
     expect(selectFields(['--full'], compact, full, 'connection list')).toBe(full);
   });
@@ -21,13 +27,13 @@ describe('field selection', () => {
   it.each(['--fields', '--fields=created', '--full', '--full=true'])(
     'treats %s after -- as a positional argument',
     (name) => {
-      expect(selectFields(['--', name], compact, full, 'design view')).toBe(compact);
+      expect(selectViewFields(['--', name], compact, full, 'design view')).toBe(compact);
     },
   );
 
   it('honors --fields before -- when the positional argument looks like a flag', () => {
     expect(
-      selectFields(['--fields=created', '--', '--full'], compact, full, 'design view'),
+      selectViewFields(['--fields=created', '--', '--full'], compact, full, 'design view'),
     ).toEqual([full[2]]);
   });
 

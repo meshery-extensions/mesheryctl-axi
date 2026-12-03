@@ -1,6 +1,6 @@
 import { getSinglePositional, rejectUnknownFlags } from '../args.js';
 import { AxiError } from '../errors.js';
-import { selectFields } from '../fields.js';
+import { selectFields, selectViewFields } from '../fields.js';
 import { asObject, mesheryctlJson, mesheryctlViewArgv } from '../mesheryctl.js';
 import { API } from '../paths.js';
 import { listQueryFromFlags, listTotal, nextPage, serverGetJson } from '../server.js';
@@ -113,7 +113,7 @@ async function listComponents(args: string[]): Promise<string> {
 }
 
 async function viewComponent(args: string[]): Promise<string> {
-  const schema = selectFields(args, viewSchema, viewSchema, 'component view');
+  const schema = selectViewFields(args, viewSchema, viewSchema, 'component view');
   const name = getSinglePositional(args, ['--fields'], 'component view');
   if (!name) {
     throw new AxiError(

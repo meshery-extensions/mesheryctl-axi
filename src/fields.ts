@@ -13,10 +13,8 @@ export function selectFields(
   fullSchema: FieldDef[],
   command: string,
 ): FieldDef[] {
-  const separator = args.indexOf('--');
-  const flagArgs = separator < 0 ? args : args.slice(0, separator);
-  const fieldsWasPassed = flagArgs.some((arg) => arg === '--fields' || arg.startsWith('--fields='));
-  const invalidFull = flagArgs.find((arg) => arg.startsWith('--full='));
+  const fieldsWasPassed = args.some((arg) => arg === '--fields' || arg.startsWith('--fields='));
+  const invalidFull = args.find((arg) => arg.startsWith('--full='));
   if (invalidFull) {
     throw new AxiError(
       `${invalidFull} is invalid; --full does not take a value`,
@@ -25,7 +23,7 @@ export function selectFields(
     );
   }
 
-  const full = hasFlag(flagArgs, '--full');
+  const full = hasFlag(args, '--full');
   if (full && fieldsWasPassed) {
     throw new AxiError('--fields and --full cannot be used together', 'VALIDATION_ERROR', [
       `mesheryctl-axi ${command} --fields <field,...>`,
@@ -35,7 +33,7 @@ export function selectFields(
   if (full) return fullSchema;
   if (!fieldsWasPassed) return defaultSchema;
 
-  const value = getFlag(flagArgs, '--fields')?.trim();
+  const value = getFlag(args, '--fields')?.trim();
   const valid = fullSchema.map(outputName);
   if (!value) {
     throw new AxiError('--fields requires a comma-separated value', 'VALIDATION_ERROR', [
@@ -67,4 +65,19 @@ export function selectFields(
 
   const byName = new Map(fullSchema.map((def) => [outputName(def), def]));
   return requested.map((name) => byName.get(name)!);
+}
+
+export function selectViewFields(
+  args: string[],
+  defaultSchema: FieldDef[],
+  fullSchema: FieldDef[],
+  command: string,
+): FieldDef[] {
+  const separator = args.indexOf('--');
+  return selectFields(
+    separator < 0 ? args : args.slice(0, separator),
+    defaultSchema,
+    fullSchema,
+    command,
+  );
 }
