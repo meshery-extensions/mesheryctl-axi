@@ -226,6 +226,33 @@ describe('connection list via Server API', () => {
     expect(query.getAll('status')).toEqual(['connected', 'discovered']);
   });
 
+  it.each([
+    ['missing --kind value', ['--kind']],
+    ['missing --status value', ['--status']],
+    ['missing -k value', ['-k']],
+    ['missing -s value', ['-s']],
+    ['empty --kind= value', ['--kind=']],
+    ['empty --status= value', ['--status=']],
+    ['empty -k= value', ['-k=']],
+    ['empty -s= value', ['-s=']],
+    ['whitespace-only --kind value', ['--kind', '   ']],
+    ['comma-only --status value', ['--status', ',,']],
+    ['--kind followed by --status', ['--kind', '--status', 'connected']],
+    ['--status followed by --kind', ['--status', '--kind', 'kubernetes']],
+  ])('rejects %s before making an API request', async (_label, filterArgs) => {
+    setServerAuth(fakeAuth);
+    let called = false;
+    setServerFetcher(async () => {
+      called = true;
+      return jsonResponse({ connections: [], totalCount: 0 });
+    });
+
+    await expect(connectionCommand(['list', ...filterArgs])).rejects.toMatchObject({
+      code: 'VALIDATION_ERROR',
+    });
+    expect(called).toBe(false);
+  });
+
   it('suggests the next page only when a full page has more results', async () => {
     setServerAuth(fakeAuth);
     setServerFetcher(async () =>
