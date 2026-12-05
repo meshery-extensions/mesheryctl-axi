@@ -1,7 +1,7 @@
 import { getFlagValues, getSinglePositional, rejectUnknownFlags } from '../args.js';
 import { AxiError } from '../errors.js';
-import { selectFields } from '../fields.js';
-import { asObject, mesheryctlJson } from '../mesheryctl.js';
+import { selectFields, selectViewFields } from '../fields.js';
+import { asObject, mesheryctlJson, mesheryctlViewArgv } from '../mesheryctl.js';
 import { API } from '../paths.js';
 import { listQueryFromFlags, listTotal, nextPage, serverGetJson } from '../server.js';
 import { getSuggestions, suggestionValue } from '../suggestions.js';
@@ -58,7 +58,7 @@ const viewSchema: FieldDef[] = [
  * Exported so the mesheryctl contract suite can check it against a real binary.
  */
 export function connectionViewArgv(id: string, format: string): string[] {
-  return ['connection', 'view', id, '--output-format', format];
+  return mesheryctlViewArgv('connection', id, format);
 }
 
 function normalizeConnection(item: Record<string, unknown>): Record<string, unknown> {
@@ -201,7 +201,7 @@ async function listConnections(args: string[]): Promise<string> {
 }
 
 async function viewConnection(args: string[]): Promise<string> {
-  const schema = selectFields(args, viewSchema, viewSchema, 'connection view');
+  const schema = selectViewFields(args, viewSchema, viewSchema, 'connection view');
   const id = getSinglePositional(args, ['--fields'], 'connection view');
   if (!id) {
     throw new AxiError(
