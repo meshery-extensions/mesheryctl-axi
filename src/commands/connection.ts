@@ -73,7 +73,55 @@ function normalizeConnection(item: Record<string, unknown>): Record<string, unkn
   };
 }
 
+const CONNECTION_FILTER_FLAGS = ['--kind', '-k', '--status', '-s'] as const;
+
+/**
+ * Reject explicitly supplied connection filter flags (--kind/-k, --status/-s)
+ * that have missing, empty, whitespace-only, or comma-only values.
+ */
+function validateConnectionFilterFlags(args: string[]): void {
+  const filterSet = new Set<string>(CONNECTION_FILTER_FLAGS);
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === '--') break;
+
+    let flagName: string | undefined;
+    let rawValue: string | undefined;
+
+    if (filterSet.has(arg)) {
+      flagName = arg;
+      const next = args[i + 1];
+      if (next === undefined || next.startsWith('-')) {
+        rawValue = '';
+      } else {
+        rawValue = next;
+        i++;
+      }
+    } else {
+      const matched = CONNECTION_FILTER_FLAGS.find((f) => arg.startsWith(`${f}=`));
+      if (matched) {
+        flagName = matched;
+        rawValue = arg.slice(matched.length + 1);
+      }
+    }
+
+    if (flagName !== undefined) {
+      const hasValue = rawValue!
+        .split(',')
+        .map((part) => part.trim())
+        .some(Boolean);
+      if (!hasValue) {
+        throw new AxiError(`${flagName} requires a non-empty value`, 'VALIDATION_ERROR', [
+          'mesheryctl-axi connection list [flags]',
+          'mesheryctl-axi connection list --help',
+        ]);
+      }
+    }
+  }
+}
+
 async function listConnections(args: string[]): Promise<string> {
+  validateConnectionFilterFlags(args);
   const schema = selectFields(args, listSchema, viewSchema, 'connection list');
   const kinds = getFlagValues(args, ['--kind', '-k']);
   const statuses = getFlagValues(args, ['--status', '-s']);
