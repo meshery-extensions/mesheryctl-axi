@@ -77,15 +77,22 @@ export async function loadMesheryAuth(
     );
   }
 
-  let cfg: RawConfig;
+  let parsedCfg: unknown;
   try {
-    cfg = parseYaml(rawText) as RawConfig;
+    parsedCfg = parseYaml(rawText);
   } catch (e) {
     throw new AxiError(
       `Invalid mesheryctl config YAML at ${configPath}: ${e instanceof Error ? e.message : String(e)}`,
       'UNKNOWN',
     );
   }
+
+  if (!parsedCfg || typeof parsedCfg !== 'object' || Array.isArray(parsedCfg)) {
+    throw new AxiError(`No valid current-context in ${configPath}`, 'AUTH_REQUIRED', [
+      'Run `mesheryctl system context view` and fix current-context',
+    ]);
+  }
+  const cfg = parsedCfg as RawConfig;
 
   const current = cfg['current-context'];
   if (!current || !cfg.contexts?.[current]) {
@@ -105,14 +112,21 @@ export async function loadMesheryAuth(
   const location = tokenEntry?.location ?? 'auth.json';
   const tokenPath = isAbsolute(location) ? location : join(homedir(), '.meshery', location);
 
-  let tokenObj: MesheryTokenFile;
+  let parsedToken: unknown;
   try {
-    tokenObj = JSON.parse(await readFile(tokenPath, 'utf8')) as MesheryTokenFile;
+    parsedToken = JSON.parse(await readFile(tokenPath, 'utf8'));
   } catch {
     throw new AxiError(`mesheryctl token file missing or invalid: ${tokenPath}`, 'AUTH_REQUIRED', [
       'Run `mesheryctl system login` (or provider login) and retry',
     ]);
   }
+
+  if (!parsedToken || typeof parsedToken !== 'object' || Array.isArray(parsedToken)) {
+    throw new AxiError(`mesheryctl token file missing or invalid: ${tokenPath}`, 'AUTH_REQUIRED', [
+      'Run `mesheryctl system login` (or provider login) and retry',
+    ]);
+  }
+  const tokenObj = parsedToken as MesheryTokenFile;
 
   const tokenValue = tokenObj.token ?? '';
   const providerValue = tokenObj['meshery-provider'] ?? 'Meshery';
