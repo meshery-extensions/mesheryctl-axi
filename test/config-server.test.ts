@@ -139,4 +139,49 @@ describe('loadMesheryAuth token requirements', () => {
     expect(auth.tokenValue).toBe('abc');
     expect(auth.providerValue).toBe('Local');
   });
+
+  it.each([
+    ['empty config.yaml', ''],
+    ['comments-only config.yaml', '# just a comment\n'],
+    ['YAML null', 'null\n'],
+    ['non-object YAML scalar', '"just a string"\n'],
+    ['non-object YAML array', '- item1\n- item2\n'],
+  ])('rejects %s with AUTH_REQUIRED', async (_label, content) => {
+    const dir = await mkdtemp(join(tmpdir(), 'mesheryctl-axi-'));
+    const configPath = join(dir, 'config.yaml');
+    await writeFile(configPath, content);
+
+    await expect(loadMesheryAuth(configPath)).rejects.toMatchObject({
+      code: 'AUTH_REQUIRED',
+    });
+  });
+
+  it.each([
+    ['JSON null', 'null'],
+    ['non-object JSON array', '[]'],
+    ['non-object JSON string', '"token"'],
+  ])('rejects auth.json containing %s with AUTH_REQUIRED', async (_label, rawTokenJson) => {
+    const dir = await mkdtemp(join(tmpdir(), 'mesheryctl-axi-'));
+    const tokenPath = join(dir, 'auth.json');
+    const configPath = join(dir, 'config.yaml');
+    await writeFile(tokenPath, rawTokenJson);
+    await writeFile(
+      configPath,
+      [
+        'current-context: local',
+        'contexts:',
+        '  local:',
+        '    endpoint: http://127.0.0.1:9081',
+        '    token: default',
+        'tokens:',
+        '  - name: default',
+        `    location: ${tokenPath}`,
+        '',
+      ].join('\n'),
+    );
+
+    await expect(loadMesheryAuth(configPath)).rejects.toMatchObject({
+      code: 'AUTH_REQUIRED',
+    });
+  });
 });
