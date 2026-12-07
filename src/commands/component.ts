@@ -1,4 +1,4 @@
-import { getSinglePositional, rejectUnknownFlags } from '../args.js';
+import { getSinglePositional, rejectPositionals, rejectUnknownFlags } from '../args.js';
 import { AxiError } from '../errors.js';
 import { selectFields } from '../fields.js';
 import { asObject, mesheryctlJson } from '../mesheryctl.js';
@@ -136,6 +136,11 @@ export async function componentCommand(args: string[]): Promise<string> {
   switch (sub) {
     case 'list':
       rejectUnknownFlags(args.slice(1), COMPONENT_FLAGS.list, 'component', 'list');
+      rejectPositionals(
+        args.slice(1),
+        ['--page', '--pagesize', '--limit', '--fields'],
+        'component list',
+      );
       return listComponents(args.slice(1));
     case 'view':
       rejectUnknownFlags(args.slice(1), COMPONENT_FLAGS.view, 'component', 'view');

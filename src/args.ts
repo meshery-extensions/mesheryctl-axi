@@ -107,6 +107,35 @@ export function getSinglePositional(
   return positionals[0];
 }
 
+/** Reject any positional arguments on commands that accept none. */
+export function rejectPositionals(
+  args: string[],
+  valueFlags: readonly string[],
+  command: string,
+): void {
+  let afterSeparator = false;
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (!afterSeparator && arg === '--') {
+      afterSeparator = true;
+      continue;
+    }
+    if (!afterSeparator && valueFlags.includes(arg)) {
+      const next = args[i + 1];
+      if (next !== undefined && (!next.startsWith('-') || next === '--')) i++;
+      continue;
+    }
+    if (!afterSeparator && arg.startsWith('-')) {
+      continue;
+    }
+    throw new AxiError(
+      `mesheryctl-axi ${command} does not accept positional arguments`,
+      'VALIDATION_ERROR',
+      [`mesheryctl-axi ${command} --help`],
+    );
+  }
+}
+
 /**
  * Reject unknown flags. Positionals and --help/-h always pass; -- ends scanning.
  * Throws VALIDATION_ERROR with structured suggestions.

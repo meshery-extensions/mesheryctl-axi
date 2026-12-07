@@ -1,4 +1,9 @@
-import { getFlagValues, getSinglePositional, rejectUnknownFlags } from '../args.js';
+import {
+  getFlagValues,
+  getSinglePositional,
+  rejectPositionals,
+  rejectUnknownFlags,
+} from '../args.js';
 import { AxiError } from '../errors.js';
 import { selectFields } from '../fields.js';
 import { asObject, mesheryctlJson } from '../mesheryctl.js';
@@ -227,6 +232,11 @@ export async function connectionCommand(args: string[]): Promise<string> {
   switch (sub) {
     case 'list':
       rejectUnknownFlags(args.slice(1), CONNECTION_FLAGS.list, 'connection', 'list');
+      rejectPositionals(
+        args.slice(1),
+        ['--page', '--pagesize', '--limit', '--fields', '--kind', '-k', '--status', '-s'],
+        'connection list',
+      );
       return listConnections(args.slice(1));
     case 'view':
       rejectUnknownFlags(args.slice(1), CONNECTION_FLAGS.view, 'connection', 'view');

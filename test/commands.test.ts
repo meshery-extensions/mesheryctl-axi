@@ -979,3 +979,46 @@ describe('view and content positional arguments', () => {
     },
   );
 });
+
+describe('no-positional commands reject unexpected positionals', () => {
+  const noPositionalCommands: Array<
+    [string, string, (args: string[]) => Promise<string>, string[]]
+  > = [
+    ['connection', 'list', connectionCommand, ['--kind', 'kubernetes']],
+    ['design', 'list', designCommand, ['--page', '1']],
+    ['model', 'list', modelCommand, ['--pagesize', '5']],
+    ['component', 'list', componentCommand, ['--fields', 'name']],
+    ['system', 'status', systemCommand, []],
+    ['system', 'context', systemCommand, []],
+  ];
+
+  it.each(noPositionalCommands)(
+    '%s %s rejects unexpected positionals before making API calls',
+    async (domain, sub, command, validFlags) => {
+      setServerAuth(fakeAuth);
+      let fetched = false;
+      setServerFetcher(async () => {
+        fetched = true;
+        return jsonResponse({});
+      });
+
+      const cases = [
+        [sub, 'unexpected'],
+        [sub, 'first', 'second'],
+        [sub, ...validFlags, 'unexpected'],
+        [sub, 'unexpected', ...validFlags],
+        [sub, '--', 'unexpected'],
+        [sub, '--', '--dash-arg'],
+      ];
+
+      for (const args of cases) {
+        await expect(command(args)).rejects.toMatchObject({
+          code: 'VALIDATION_ERROR',
+          message: `mesheryctl-axi ${domain} ${sub} does not accept positional arguments`,
+          suggestions: [`mesheryctl-axi ${domain} ${sub} --help`],
+        });
+      }
+      expect(fetched).toBe(false);
+    },
+  );
+});
