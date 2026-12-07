@@ -121,7 +121,8 @@ export function rejectPositionals(
       continue;
     }
     if (!afterSeparator && valueFlags.includes(arg)) {
-      if (args[i + 1] !== undefined && !args[i + 1].startsWith('-')) i++;
+      const next = args[i + 1];
+      if (next !== undefined && (!next.startsWith('-') || next === '--')) i++;
       continue;
     }
     if (!afterSeparator && arg.startsWith('-')) {

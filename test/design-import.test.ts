@@ -311,6 +311,20 @@ describe('design import', () => {
     });
   });
 
+  it('accepts -- as the operand of -n', async () => {
+    let argv: string[] = [];
+    setMesheryctlRunner(async (_bin, args) => {
+      argv = args;
+      return imported('--');
+    });
+    serverWith([{ id: FULL_ID, name: '--', patternFile }]);
+
+    const out = await designCommand(['import', '-n', '--', '-f', 'app.yaml']);
+
+    expect(argv).toEqual(['design', 'import', '--file', 'app.yaml', '--name', '--']);
+    expect(out).toContain(`id: ${FULL_ID}`);
+  });
+
   it('rejects unexpected positional arguments before spawning mesheryctl or calling the API', async () => {
     let spawned = false;
     let fetched = false;
