@@ -1,5 +1,11 @@
 import { parse as parseYaml } from 'yaml';
-import { getFlag, getSinglePositional, hasFlag, rejectUnknownFlags } from '../args.js';
+import {
+  getFlag,
+  getSinglePositional,
+  hasFlag,
+  rejectPositionals,
+  rejectUnknownFlags,
+} from '../args.js';
 import { AxiError, AxiPartialFailureError, mapMesheryctlError } from '../errors.js';
 import { selectFields } from '../fields.js';
 import { asObject, mesheryctlExec, mesheryctlJson, mesheryctlRaw } from '../mesheryctl.js';
@@ -721,6 +727,11 @@ export async function designCommand(args: string[]): Promise<string> {
   switch (sub) {
     case 'list':
       rejectUnknownFlags(args.slice(1), DESIGN_FLAGS.list, 'design', 'list');
+      rejectPositionals(
+        args.slice(1),
+        ['--page', '--pagesize', '--limit', '--fields'],
+        'design list',
+      );
       return listDesigns(args.slice(1));
     case 'view':
       rejectUnknownFlags(args.slice(1), DESIGN_FLAGS.view, 'design', 'view');
@@ -736,6 +747,7 @@ export async function designCommand(args: string[]): Promise<string> {
         'import',
         DESIGN_FLAGS.import,
       );
+      rejectPositionals(args.slice(1), DESIGN_FLAGS.import, 'design import');
       return importDesign(args.slice(1));
     case 'evaluate':
       rejectUnknownFlags(args.slice(1), DESIGN_FLAGS.evaluate, 'design', 'evaluate');
