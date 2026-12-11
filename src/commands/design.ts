@@ -7,8 +7,14 @@ import {
   rejectUnknownFlags,
 } from '../args.js';
 import { AxiError, AxiPartialFailureError, mapMesheryctlError } from '../errors.js';
-import { selectFields } from '../fields.js';
-import { asObject, mesheryctlExec, mesheryctlJson, mesheryctlRaw } from '../mesheryctl.js';
+import { selectFields, selectViewFields } from '../fields.js';
+import {
+  asObject,
+  mesheryctlExec,
+  mesheryctlJson,
+  mesheryctlRaw,
+  mesheryctlViewArgv,
+} from '../mesheryctl.js';
 import { API } from '../paths.js';
 import {
   listQueryFromFlags,
@@ -141,7 +147,7 @@ export function designImportArgv(file: string, sourceType?: string, name?: strin
  * Exported so the mesheryctl contract suite can check it against a real binary.
  */
 export function designViewArgv(name: string, format: string): string[] {
-  return ['design', 'view', name, '--output-format', format];
+  return mesheryctlViewArgv('design', name, format);
 }
 
 /** Map a design from mesheryctl or Meshery Server onto the wrapper's snake_case fields. */
@@ -196,7 +202,7 @@ async function listDesigns(args: string[]): Promise<string> {
 
 /** `design view <name>`: one design's metadata, rendered as TOON. */
 async function viewDesign(args: string[]): Promise<string> {
-  const schema = selectFields(args, viewSchema, viewSchema, 'design view');
+  const schema = selectViewFields(args, viewSchema, viewSchema, 'design view');
   const name = getSinglePositional(args, ['--fields'], 'design view');
   if (!name) {
     throw new AxiError(
@@ -224,7 +230,7 @@ async function contentDesign(args: string[]): Promise<string> {
   if (format !== 'yaml' && format !== 'json') {
     throw new AxiError(`--format must be yaml or json (got ${format})`, 'VALIDATION_ERROR');
   }
-  const raw = await mesheryctlExec(designViewArgv(name, format));
+  const raw = await mesheryctlExec(['design', 'view', name, '--output-format', format]);
   return raw.endsWith('\n') ? raw : `${raw}\n`;
 }
 

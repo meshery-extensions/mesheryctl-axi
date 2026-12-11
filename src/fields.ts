@@ -66,3 +66,18 @@ export function selectFields(
   const byName = new Map(fullSchema.map((def) => [outputName(def), def]));
   return requested.map((name) => byName.get(name)!);
 }
+
+export function selectViewFields(
+  args: string[],
+  defaultSchema: FieldDef[],
+  fullSchema: FieldDef[],
+  command: string,
+): FieldDef[] {
+  const separator = args.indexOf('--');
+  return selectFields(
+    separator < 0 ? args : args.slice(0, separator),
+    defaultSchema,
+    fullSchema,
+    command,
+  );
+}
