@@ -47,6 +47,34 @@ export function mesheryctlIncompatibleError(detail: string): AxiError {
   ]);
 }
 
+/**
+ * Phrases mesheryctl prints when the request failed for lack of a valid login
+ * (see ErrUnauthenticated, ErrInvalidToken and ErrAttachAuthToken in
+ * mesheryctl/pkg/utils/error.go). Bare "auth", "login" or "token" substrings
+ * are not enough: they also occur in resource names such as "oauth2-proxy",
+ * file names such as "author-notes.yaml", and YAML parser errors.
+ */
+const AUTH_FAILURE_PATTERNS: readonly RegExp[] = [
+  /\bunauthori[sz]ed\b/i,
+  /\bunauthenticated\b/i,
+  /\bauthentication (?:required|failed|token not found)\b/i,
+  /\b(?:invalid|expired) (?:authentication |auth |user )?token\b/i,
+  /\btoken (?:has expired|is (?:invalid|expired)|has expired or is invalid)\b/i,
+  /\b(?:not|haven't|have not) logged in\b/i,
+  /\bmesheryctl system login\b/i,
+  /\b(?:HTTP|status(?: code)?) ?401\b/i,
+];
+
+/**
+ * True when mesheryctl's output reports an authentication failure. Double-quoted
+ * spans are dropped first: mesheryctl quotes user-supplied names with %q, and a
+ * design named "unauthorized-access" is not an authentication failure.
+ */
+function isAuthFailure(text: string): boolean {
+  const unquoted = text.replace(/"[^"\n]*"/g, '""');
+  return AUTH_FAILURE_PATTERNS.some((pattern) => pattern.test(unquoted));
+}
+
 export function mapMesheryctlError(stderr: string, exitCode: number): AxiError {
   const text = stderr.trim();
   const first = text.split('\n')[0] ?? '';
@@ -56,7 +84,7 @@ export function mapMesheryctlError(stderr: string, exitCode: number): AxiError {
       first || `mesheryctl rejected a flag/command (need ${REQUIRED_MESHERYCTL_HINT})`,
     );
   }
-  if (/auth|login|token|unauthorized|unauthenticated/i.test(text)) {
+  if (isAuthFailure(text)) {
     return new AxiError(first || 'Meshery authentication required', 'AUTH_REQUIRED', [
       'Run `mesheryctl system login` (or provider login) and retry',
     ]);

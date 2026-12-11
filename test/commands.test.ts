@@ -913,6 +913,50 @@ describe('MESHERYCTL_INCOMPATIBLE', () => {
   });
 });
 
+describe('mapMesheryctlError authentication classification', () => {
+  it.each([
+    ['ErrUnauthenticated', 'Error: Unauthenticated User\nAccess to this resource is unauthorized.'],
+    [
+      'ErrInvalidToken',
+      'Error: Invalid authentication Token\nThe authentication token has expired or is invalid.',
+    ],
+    [
+      'ErrAttachAuthToken',
+      'Error: Authentication token Not Found\nLog in with `mesheryctl system login`',
+    ],
+    ['a not-logged-in remedy', "Error: You haven't logged in to Meshery."],
+    ['an HTTP 401 response', 'Error: request failed with status code 401'],
+  ])('maps %s to AUTH_REQUIRED', (_label, stderr) => {
+    const err = mapMesheryctlError(stderr, 1);
+    expect(err.code).toBe('AUTH_REQUIRED');
+    expect(err.suggestions.join(' ')).toMatch(/mesheryctl system login/);
+  });
+
+  it.each([
+    ['a design named oauth2-proxy', 'Error: design "oauth2-proxy" not found'],
+    [
+      'a model named authentication-operator',
+      'Error: model "authentication-operator" does not exist',
+    ],
+    ['a quoted name containing unauthorized', 'Error: design "unauthorized-access" not found'],
+    [
+      'a file whose name contains auth',
+      'Error: open ./author-notes.yaml: no such file or directory',
+    ],
+  ])('maps %s to NOT_FOUND', (_label, stderr) => {
+    expect(mapMesheryctlError(stderr, 1).code).toBe('NOT_FOUND');
+  });
+
+  it('does not treat a YAML parser "token" error as an authentication failure', () => {
+    const err = mapMesheryctlError(
+      'Error: yaml: line 1: found character that cannot start any token',
+      1,
+    );
+    expect(err.code).toBe('UNKNOWN');
+    expect(err.suggestions.join(' ')).not.toMatch(/system login/);
+  });
+});
+
 describe('unknown flags non-zero path via commands', () => {
   it('design list unknown flag', async () => {
     await expect(designCommand(['list', '--bogus'])).rejects.toMatchObject({
