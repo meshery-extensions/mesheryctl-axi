@@ -336,16 +336,44 @@ describe('list pagination validation', () => {
   });
 });
 
-describe('design content is never TOON', () => {
-  it('returns YAML content verbatim with exact argv', async () => {
-    const yaml = 'apiVersion: core.meshery.io/v1alpha1\nkind: Design\nmetadata:\n  name: demo\n';
+describe('design content', () => {
+  const yaml =
+    '# stored design\nname: inner\ndescription: |\n  first\n  second\ncomponents:\n  - displayName: web\nrelationships: []\n';
+  const document = {
+    name: 'inner',
+    description: 'first\nsecond\n',
+    components: [{ displayName: 'web' }],
+    relationships: [],
+  };
+
+  it('returns the stored YAML verbatim by default', async () => {
+    setMesheryctlRunner(async () => ok(JSON.stringify({ name: 'outer', patternFile: yaml })));
+    expect(await designCommand(['content', 'outer'])).toBe(yaml);
+  });
+
+  it.each([
+    ['stored YAML', { patternFile: yaml }],
+    ['stored JSON under the legacy field name', { pattern_file: JSON.stringify(document) }],
+  ] as const)('returns the complete document as JSON for %s', async (_label, fields) => {
     setMesheryctlRunner(async (_bin, args) => {
-      expect(args).toEqual(['design', 'view', 'demo', '--output-format', 'yaml']);
-      return ok(yaml);
+      expect(args).toEqual(['design', 'view', 'outer', '--output-format', 'json']);
+      return ok(JSON.stringify({ name: 'outer', ...fields }));
     });
-    const out = await designCommand(['content', 'demo', '--format', 'yaml']);
-    expect(out).toBe(yaml.endsWith('\n') ? yaml : `${yaml}\n`);
-    expect(out).not.toMatch(/^help\[/);
+    const out = await designCommand(['content', 'outer', '--format', 'json']);
+    expect(JSON.parse(out)).toEqual(document);
+  });
+
+  it.each([undefined, '', 42, 'name: [', '[]'])(
+    'rejects unreadable patternFile %s',
+    async (patternFile) => {
+      setMesheryctlRunner(async () => ok(JSON.stringify({ name: 'outer', patternFile })));
+      await expect(designCommand(['content', 'outer'])).rejects.toBeInstanceOf(AxiError);
+    },
+  );
+
+  it.each(['{', '[null]'])('rejects an invalid design record %s', async (stdout) => {
+    setMesheryctlRunner(async () => ok(stdout));
+    await expect(designCommand(['content', 'outer'])).rejects.toBeInstanceOf(AxiError);
   });
 });
 
@@ -1016,7 +1044,7 @@ describe('view and content positional arguments', () => {
       let calledArgs: string[] = [];
       setMesheryctlRunner(async (_bin, args) => {
         calledArgs = args;
-        return ok('{"name":"Pod Liveness"}');
+        return ok('{"name":"Pod Liveness","patternFile":"name: Pod Liveness"}');
       });
       await command([sub, flag, value, 'Pod Liveness']);
       expect(calledArgs).toContain('Pod Liveness');

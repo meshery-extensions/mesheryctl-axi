@@ -8,7 +8,7 @@ import {
 } from '../args.js';
 import { AxiError, AxiPartialFailureError, mapMesheryctlError } from '../errors.js';
 import { selectFields } from '../fields.js';
-import { asObject, mesheryctlExec, mesheryctlJson, mesheryctlRaw } from '../mesheryctl.js';
+import { asObject, mesheryctlJson, mesheryctlRaw } from '../mesheryctl.js';
 import { API } from '../paths.js';
 import {
   listQueryFromFlags,
@@ -224,8 +224,12 @@ async function contentDesign(args: string[]): Promise<string> {
   if (format !== 'yaml' && format !== 'json') {
     throw new AxiError(`--format must be yaml or json (got ${format})`, 'VALIDATION_ERROR');
   }
-  const raw = await mesheryctlExec(designViewArgv(name, format));
-  return raw.endsWith('\n') ? raw : `${raw}\n`;
+  // mesheryctl formats the outer record; patternFile contains the stored design.
+  const payload = await mesheryctlJson(designViewArgv(name, 'json'));
+  const design = toResolvedDesign(name, asRecord(payload));
+  const document = parseDesign(design);
+  if (format === 'json') return `${JSON.stringify(document, null, 2)}\n`;
+  return design.patternFile.endsWith('\n') ? design.patternFile : `${design.patternFile}\n`;
 }
 
 /**
@@ -500,7 +504,7 @@ function parseDesign(design: ResolvedDesign): Record<string, unknown> {
       'UNKNOWN',
     );
   }
-  if (!doc || typeof doc !== 'object') {
+  if (!doc || typeof doc !== 'object' || Array.isArray(doc)) {
     throw new AxiError(`Design '${design.name}' has no readable content`, 'UNKNOWN');
   }
   return doc as Record<string, unknown>;
