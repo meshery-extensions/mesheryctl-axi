@@ -63,7 +63,11 @@ function defaultRunner(bin: string, args: string[], env: NodeJS.ProcessEnv): Pro
         encoding: 'utf8',
       },
       (error: ExecFileException | null, stdout: string, stderr: string) => {
-        if (error && (error as NodeJS.ErrnoException).code === 'ENOENT') {
+        // ENOENT: no such binary. EACCES: the path exists but cannot be executed (no
+        // execute bit, or a directory). Either way mesheryctl never ran, so both take
+        // the missing-binary path instead of reporting a misleading exit code.
+        const spawnCode = (error as NodeJS.ErrnoException | null)?.code;
+        if (spawnCode === 'ENOENT' || spawnCode === 'EACCES') {
           resolve({ stdout: '', stderr: 'ENOENT', exitCode: 127 });
           return;
         }
