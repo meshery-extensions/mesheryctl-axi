@@ -378,6 +378,27 @@ describe('design content', () => {
 });
 
 describe('model content is never TOON', () => {
+  it('preserves YAML when stderr contains a warning', async () => {
+    const yaml = '# model\nname: kubernetes\ndescription: |\n  first\n  second\n';
+    setMesheryctlRunner(async () => ({ ...ok(yaml), stderr: 'warning: update available' }));
+    expect(await modelCommand(['content', 'kubernetes', '--format', 'yaml'])).toBe(yaml);
+  });
+
+  it.each(['view', 'content'])(
+    'does not infer a missing model from blank %s output',
+    async (action) => {
+      setMesheryctlRunner(async () => ({ ...ok(' \n'), stderr: 'warning: update available' }));
+      await expect(modelCommand([action, 'demo'])).rejects.toMatchObject({ code: 'UNKNOWN' });
+    },
+  );
+
+  it('keeps the subprocess error when content fails with partial stdout', async () => {
+    setMesheryctlRunner(async () => ({ stdout: '{', stderr: 'HTTP 401', exitCode: 1 }));
+    await expect(modelCommand(['content', 'demo'])).rejects.toMatchObject({
+      code: 'AUTH_REQUIRED',
+    });
+  });
+
   it('returns JSON content verbatim', async () => {
     const json = '{\n  "name": "kubernetes",\n  "version": "v1.0.0"\n}\n';
     setMesheryctlRunner(async (_bin, args) => {
