@@ -311,6 +311,49 @@ describe('design import', () => {
     });
   });
 
+  it('accepts -- as the operand of -n', async () => {
+    let argv: string[] = [];
+    setMesheryctlRunner(async (_bin, args) => {
+      argv = args;
+      return imported('--');
+    });
+    serverWith([{ id: FULL_ID, name: '--', patternFile }]);
+
+    const out = await designCommand(['import', '-n', '--', '-f', 'app.yaml']);
+
+    expect(argv).toEqual(['design', 'import', '--file', 'app.yaml', '--name', '--']);
+    expect(out).toContain(`id: ${FULL_ID}`);
+  });
+
+  it('rejects unexpected positional arguments before spawning mesheryctl or calling the API', async () => {
+    let spawned = false;
+    let fetched = false;
+    setMesheryctlRunner(async () => {
+      spawned = true;
+      return imported('my-app');
+    });
+    setServerFetcher(async () => {
+      fetched = true;
+      return new Response(JSON.stringify({ patterns: [] }), { status: 200 });
+    });
+
+    const cases = [
+      ['import', '-f', 'app.yaml', 'my-app'],
+      ['import', 'my-app', '-f', 'app.yaml'],
+      ['import', '--file=app.yaml', 'extra1', 'extra2'],
+      ['import', '-f', 'app.yaml', '--', '--dash-arg'],
+    ];
+
+    for (const args of cases) {
+      await expect(designCommand(args)).rejects.toMatchObject({
+        code: 'VALIDATION_ERROR',
+        message: 'mesheryctl-axi design import does not accept positional arguments',
+      });
+    }
+    expect(spawned).toBe(false);
+    expect(fetched).toBe(false);
+  });
+
   it('rejects unknown flags', async () => {
     await expect(designCommand(['import', '-f', 'a.yaml', '--bogus'])).rejects.toMatchObject({
       code: 'VALIDATION_ERROR',

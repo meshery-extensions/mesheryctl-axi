@@ -7,6 +7,34 @@ afterEach(() => {
 });
 
 describe('cli main', () => {
+  it.each([
+    ['view', 'absent-model'],
+    ['content', 'absent-model'],
+    ['content', 'absent-model', '--format', 'json'],
+    ['content', 'absent-model', '--format', 'yaml'],
+  ])('reports a missing model for model %s (case %#)', async (...args) => {
+    const diagnostic = 'No model found with name or ID: absent-model';
+    setMesheryctlRunner(async () => ({ stdout: '', stderr: diagnostic + '\n', exitCode: 0 }));
+    const previous = process.exitCode;
+    let output = '';
+    try {
+      await main({
+        argv: ['model', ...args],
+        stdout: {
+          write: (chunk: string) => {
+            output += chunk;
+            return true;
+          },
+        },
+      });
+      expect(output).toContain('code: NOT_FOUND');
+      expect(output).toContain(diagnostic);
+      expect(Number(process.exitCode ?? 0)).toBeGreaterThan(0);
+    } finally {
+      process.exitCode = previous;
+    }
+  });
+
   it('unknown flag yields non-zero via thrown AxiError path in command', async () => {
     // Exercise formatError path by capturing stdout from main when a command throws.
     // runAxiCli catches errors and writes TOON - we assert via argv routing.

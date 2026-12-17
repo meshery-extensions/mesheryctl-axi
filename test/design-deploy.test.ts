@@ -177,6 +177,7 @@ type Call = { method: string; url: URL; body: unknown };
 type ServerState = {
   designs?: Record<string, unknown>[];
   contexts?: Record<string, unknown>[];
+  contextPage?: (page: number) => Response;
   deploy?: unknown;
   deployStatus?: number;
   evaluate?: unknown;
@@ -199,12 +200,14 @@ function server(state: ServerState): Call[] {
       body: init.body ? JSON.parse(String(init.body)) : undefined,
     });
     if (path === API.k8sContexts) {
+      const page = Number(parsed.searchParams.get('page'));
+      if (state.contextPage) return state.contextPage(page);
       const contexts = state.contexts ?? [minikube];
       return json({
-        page: 0,
+        page,
         pageSize: 100,
         totalCount: contexts.length,
-        contexts,
+        contexts: contexts.slice(page * 100, (page + 1) * 100),
       });
     }
     if (path === API.designDeploy) {
@@ -458,6 +461,55 @@ describe('Kubernetes context selection', () => {
     name: 'kind-dev',
     connectionId: 'aaaa-connection',
   };
+
+  const firstPage = Array.from({ length: 100 }, (_, i) => ({
+    id: `id-${i}`,
+    name: `cluster-${i}`,
+  }));
+
+  it.each([other.id, other.name, other.connectionId])('resolves %s on page 1', async (flag) => {
+    const calls = server({ contexts: [...firstPage, other] });
+    await designCommand(['deploy', 'demo-app', '--context', flag]);
+    expect(deployCall(calls)?.url.searchParams.get('contexts')).toBe(other.id);
+  });
+
+  it.each(['deploy', 'undeploy'])('blocks %s for a name shared across pages', async (action) => {
+    const calls = server({ contexts: [...firstPage, { ...other, name: 'cluster-0' }] });
+    const error = await failure([action, 'demo-app', '--context', 'cluster-0']);
+    expect(error.code).toBe('VALIDATION_ERROR');
+    expect(deployCall(calls)).toBeUndefined();
+  });
+
+  it('stops at the reported total on an exactly full page', async () => {
+    const calls = server({ contexts: firstPage });
+    await designCommand(['deploy', 'demo-app', '--context', 'id-0']);
+    expect(calls.filter((c) => c.url.pathname === `/${API.k8sContexts}`)).toHaveLength(1);
+  });
+
+  it('checks the last page before reporting an unknown context without totals', async () => {
+    const calls = server({
+      contextPage: (page) => json({ contexts: page === 0 ? firstPage : [other] }),
+    });
+    const error = await failure(['deploy', 'demo-app', '--dry-run', '--context', 'missing']);
+    expect(error.code).toBe('NOT_FOUND');
+    expect(error.message).toContain(other.name);
+    expect(deployCall(calls)).toBeUndefined();
+  });
+
+  it.each([
+    ['server error', () => json({ error: 'unavailable' }, 503)],
+    ['empty page', () => json({ contexts: [], totalCount: 101 })],
+    ['repeated page', () => json({ contexts: firstPage, totalCount: 101 })],
+    ['changed total', () => json({ contexts: [other], totalCount: 102 })],
+  ] as const)('blocks deployment after a second-page %s', async (_label, secondPage) => {
+    const calls = server({
+      contextPage: (page) =>
+        page === 0 ? json({ contexts: firstPage, totalCount: 101 }) : secondPage(),
+    });
+    const error = await failure(['deploy', 'demo-app', '--context', 'id-0']);
+    expect(error.code).toBe('UNKNOWN');
+    expect(deployCall(calls)).toBeUndefined();
+  });
 
   it.each([
     ['name', 'kind-dev'],

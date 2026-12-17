@@ -70,7 +70,11 @@ function defaultRunner(bin: string, args: string[], env: NodeJS.ProcessEnv): Pro
         encoding: 'utf8',
       },
       (error: ExecFileException | null, stdout: string, stderr: string) => {
-        if (error && (error as NodeJS.ErrnoException).code === 'ENOENT') {
+        // ENOENT: no such binary. EACCES: the path exists but cannot be executed (no
+        // execute bit, or a directory). Either way mesheryctl never ran, so both take
+        // the missing-binary path instead of reporting a misleading exit code.
+        const spawnCode = (error as NodeJS.ErrnoException | null)?.code;
+        if (spawnCode === 'ENOENT' || spawnCode === 'EACCES') {
           resolve({ stdout: '', stderr: 'ENOENT', exitCode: 127 });
           return;
         }
@@ -95,11 +99,7 @@ async function run(args: string[]): Promise<ExecResult> {
 
 /** Execute mesheryctl and return parsed JSON. */
 export async function mesheryctlJson<T = unknown>(args: string[]): Promise<T> {
-  const result = await run(args);
-  if (result.stderr === 'ENOENT') throw missingMesheryctlError();
-  if (result.exitCode !== 0)
-    throw mapMesheryctlError(result.stderr || result.stdout, result.exitCode);
-  const text = result.stdout.trim();
+  const text = (await mesheryctlExec(args)).trim();
   if (!text) {
     throw new AxiError('Unexpected empty mesheryctl JSON output', 'UNKNOWN');
   }
@@ -112,10 +112,18 @@ export async function mesheryctlJson<T = unknown>(args: string[]): Promise<T> {
 
 /** Execute mesheryctl and return raw stdout (for YAML/JSON content retrieve). */
 export async function mesheryctlExec(args: string[]): Promise<string> {
-  const result = await run(args);
-  if (result.stderr === 'ENOENT') throw missingMesheryctlError();
+  const result = await mesheryctlRaw(args);
   if (result.exitCode !== 0)
     throw mapMesheryctlError(result.stderr || result.stdout, result.exitCode);
+  // mesheryctl v1.0.88 reports a missing model on stderr but exits successfully.
+  // Both model view and model content use this lookup, regardless of format.
+  if (args[0] === 'model' && args[1] === 'view' && !result.stdout.trim()) {
+    const diagnostic = result.stderr
+      .split(/\r?\n/)
+      .find((line) => line.startsWith('No model found with name or ID: '));
+    if (diagnostic) throw new AxiError(diagnostic, 'NOT_FOUND');
+    throw new AxiError('Unexpected empty mesheryctl model output', 'UNKNOWN');
+  }
   return result.stdout;
 }
 

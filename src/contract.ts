@@ -39,7 +39,7 @@ export const MESHERYCTL_CONTRACT_CASES: MesheryctlContractCase[] = [
     argv: modelImportArgv(['-f', './my model']),
   },
   viewCase('design view', ['design', 'view'], designViewArgv('<name>', 'json')),
-  viewCase('design content', ['design', 'view'], designViewArgv('<name>', 'yaml')),
+  viewCase('design content', ['design', 'view'], designViewArgv('<name>', 'json')),
   {
     axi: 'design import',
     path: ['design', 'import'],

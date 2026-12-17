@@ -1,14 +1,14 @@
 import { parse as parseYaml } from 'yaml';
-import { getFlag, getSinglePositional, hasFlag, rejectUnknownFlags } from '../args.js';
+import {
+  getFlag,
+  getSinglePositional,
+  hasFlag,
+  rejectPositionals,
+  rejectUnknownFlags,
+} from '../args.js';
 import { AxiError, AxiPartialFailureError, mapMesheryctlError } from '../errors.js';
 import { selectFields, selectViewFields } from '../fields.js';
-import {
-  asObject,
-  mesheryctlExec,
-  mesheryctlJson,
-  mesheryctlRaw,
-  mesheryctlViewArgv,
-} from '../mesheryctl.js';
+import { asObject, mesheryctlJson, mesheryctlRaw, mesheryctlViewArgv } from '../mesheryctl.js';
 import { API } from '../paths.js';
 import {
   listQueryFromFlags,
@@ -224,8 +224,12 @@ async function contentDesign(args: string[]): Promise<string> {
   if (format !== 'yaml' && format !== 'json') {
     throw new AxiError(`--format must be yaml or json (got ${format})`, 'VALIDATION_ERROR');
   }
-  const raw = await mesheryctlExec(['design', 'view', name, '--output-format', format]);
-  return raw.endsWith('\n') ? raw : `${raw}\n`;
+  // mesheryctl formats the outer record; patternFile contains the stored design.
+  const payload = await mesheryctlJson(designViewArgv(name, 'json'));
+  const design = toResolvedDesign(name, asRecord(payload));
+  const document = parseDesign(design);
+  if (format === 'json') return `${JSON.stringify(document, null, 2)}\n`;
+  return design.patternFile.endsWith('\n') ? design.patternFile : `${design.patternFile}\n`;
 }
 
 /**
@@ -453,17 +457,50 @@ async function resolveDesign(ref: string): Promise<ResolvedDesign> {
   return toResolvedDesign(ref, matches[0]);
 }
 
+/** Read every page before deciding whether a context name is unique. */
+async function listK8sContexts(): Promise<K8sContext[]> {
+  const pageSize = 100;
+  const contexts = new Map<string, K8sContext>();
+  let expectedTotal: number | undefined;
+  for (let page = 0; ; page++) {
+    const payload = await serverGetJson<Record<string, unknown>>({
+      path: API.k8sContexts,
+      query: { page, pagesize: pageSize },
+    });
+    const items = payload?.['contexts'];
+    if (!Array.isArray(items)) {
+      throw new AxiError('Unexpected Kubernetes context list response', 'UNKNOWN');
+    }
+    const total = listTotal(payload);
+    expectedTotal ??= total;
+    if (total !== undefined && total !== expectedTotal) {
+      throw new AxiError('Kubernetes context count changed during pagination', 'UNKNOWN');
+    }
+    for (const item of items) {
+      if (typeof item?.id !== 'string' || !item.id.trim() || contexts.has(item.id)) {
+        throw new AxiError('Missing or duplicate Kubernetes context ID', 'UNKNOWN');
+      }
+      contexts.set(item.id, item);
+    }
+    if (expectedTotal === undefined) {
+      if (items.length < pageSize) break;
+    } else {
+      if (contexts.size === expectedTotal) break;
+      if (items.length === 0 || contexts.size > expectedTotal) {
+        throw new AxiError('Inconsistent Kubernetes context page', 'UNKNOWN');
+      }
+    }
+  }
+  return [...contexts.values()];
+}
+
 /**
  * Pick the Kubernetes context to target. Meshery's `contexts` query takes
  * context IDs, not connection IDs, so `--context` is resolved to one here. Fails
  * before any deploy call when no single cluster can be targeted.
  */
 async function resolveK8sContext(flag: string | undefined): Promise<K8sContext> {
-  const payload = await serverGetJson<Record<string, unknown>>({
-    path: API.k8sContexts,
-    query: { page: 0, pagesize: 100 },
-  });
-  const contexts = Array.isArray(payload['contexts']) ? (payload['contexts'] as K8sContext[]) : [];
+  const contexts = await listK8sContexts();
   if (contexts.length === 0) {
     throw new AxiError('No Kubernetes cluster is connected to Meshery', 'NOT_FOUND', [
       'mesheryctl-axi connection list --kind kubernetes',
@@ -500,7 +537,7 @@ function parseDesign(design: ResolvedDesign): Record<string, unknown> {
       'UNKNOWN',
     );
   }
-  if (!doc || typeof doc !== 'object') {
+  if (!doc || typeof doc !== 'object' || Array.isArray(doc)) {
     throw new AxiError(`Design '${design.name}' has no readable content`, 'UNKNOWN');
   }
   return doc as Record<string, unknown>;
@@ -727,6 +764,11 @@ export async function designCommand(args: string[]): Promise<string> {
   switch (sub) {
     case 'list':
       rejectUnknownFlags(args.slice(1), DESIGN_FLAGS.list, 'design', 'list');
+      rejectPositionals(
+        args.slice(1),
+        ['--page', '--pagesize', '--limit', '--fields'],
+        'design list',
+      );
       return listDesigns(args.slice(1));
     case 'view':
       rejectUnknownFlags(args.slice(1), DESIGN_FLAGS.view, 'design', 'view');
@@ -742,6 +784,7 @@ export async function designCommand(args: string[]): Promise<string> {
         'import',
         DESIGN_FLAGS.import,
       );
+      rejectPositionals(args.slice(1), DESIGN_FLAGS.import, 'design import');
       return importDesign(args.slice(1));
     case 'evaluate':
       rejectUnknownFlags(args.slice(1), DESIGN_FLAGS.evaluate, 'design', 'evaluate');

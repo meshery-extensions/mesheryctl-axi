@@ -227,6 +227,33 @@ describe('connection list via Server API', () => {
     expect(query.getAll('status')).toEqual(['connected', 'discovered']);
   });
 
+  it.each([
+    ['missing --kind value', ['--kind']],
+    ['missing --status value', ['--status']],
+    ['missing -k value', ['-k']],
+    ['missing -s value', ['-s']],
+    ['empty --kind= value', ['--kind=']],
+    ['empty --status= value', ['--status=']],
+    ['empty -k= value', ['-k=']],
+    ['empty -s= value', ['-s=']],
+    ['whitespace-only --kind value', ['--kind', '   ']],
+    ['comma-only --status value', ['--status', ',,']],
+    ['--kind followed by --status', ['--kind', '--status', 'connected']],
+    ['--status followed by --kind', ['--status', '--kind', 'kubernetes']],
+  ])('rejects %s before making an API request', async (_label, filterArgs) => {
+    setServerAuth(fakeAuth);
+    let called = false;
+    setServerFetcher(async () => {
+      called = true;
+      return jsonResponse({ connections: [], totalCount: 0 });
+    });
+
+    await expect(connectionCommand(['list', ...filterArgs])).rejects.toMatchObject({
+      code: 'VALIDATION_ERROR',
+    });
+    expect(called).toBe(false);
+  });
+
   it('suggests the next page only when a full page has more results', async () => {
     setServerAuth(fakeAuth);
     setServerFetcher(async () =>
@@ -310,20 +337,69 @@ describe('list pagination validation', () => {
   });
 });
 
-describe('design content is never TOON', () => {
-  it('returns YAML content verbatim with exact argv', async () => {
-    const yaml = 'apiVersion: core.meshery.io/v1alpha1\nkind: Design\nmetadata:\n  name: demo\n';
+describe('design content', () => {
+  const yaml =
+    '# stored design\nname: inner\ndescription: |\n  first\n  second\ncomponents:\n  - displayName: web\nrelationships: []\n';
+  const document = {
+    name: 'inner',
+    description: 'first\nsecond\n',
+    components: [{ displayName: 'web' }],
+    relationships: [],
+  };
+
+  it('returns the stored YAML verbatim by default', async () => {
+    setMesheryctlRunner(async () => ok(JSON.stringify({ name: 'outer', patternFile: yaml })));
+    expect(await designCommand(['content', 'outer'])).toBe(yaml);
+  });
+
+  it.each([
+    ['stored YAML', { patternFile: yaml }],
+    ['stored JSON under the legacy field name', { pattern_file: JSON.stringify(document) }],
+  ] as const)('returns the complete document as JSON for %s', async (_label, fields) => {
     setMesheryctlRunner(async (_bin, args) => {
-      expect(args).toEqual(['design', 'view', 'demo', '--output-format', 'yaml']);
-      return ok(yaml);
+      expect(args).toEqual(['design', 'view', 'outer', '--output-format', 'json']);
+      return ok(JSON.stringify({ name: 'outer', ...fields }));
     });
-    const out = await designCommand(['content', 'demo', '--format', 'yaml']);
-    expect(out).toBe(yaml.endsWith('\n') ? yaml : `${yaml}\n`);
-    expect(out).not.toMatch(/^help\[/);
+    const out = await designCommand(['content', 'outer', '--format', 'json']);
+    expect(JSON.parse(out)).toEqual(document);
+  });
+
+  it.each([undefined, '', 42, 'name: [', '[]'])(
+    'rejects unreadable patternFile %s',
+    async (patternFile) => {
+      setMesheryctlRunner(async () => ok(JSON.stringify({ name: 'outer', patternFile })));
+      await expect(designCommand(['content', 'outer'])).rejects.toBeInstanceOf(AxiError);
+    },
+  );
+
+  it.each(['{', '[null]'])('rejects an invalid design record %s', async (stdout) => {
+    setMesheryctlRunner(async () => ok(stdout));
+    await expect(designCommand(['content', 'outer'])).rejects.toBeInstanceOf(AxiError);
   });
 });
 
 describe('model content is never TOON', () => {
+  it('preserves YAML when stderr contains a warning', async () => {
+    const yaml = '# model\nname: kubernetes\ndescription: |\n  first\n  second\n';
+    setMesheryctlRunner(async () => ({ ...ok(yaml), stderr: 'warning: update available' }));
+    expect(await modelCommand(['content', 'kubernetes', '--format', 'yaml'])).toBe(yaml);
+  });
+
+  it.each(['view', 'content'])(
+    'does not infer a missing model from blank %s output',
+    async (action) => {
+      setMesheryctlRunner(async () => ({ ...ok(' \n'), stderr: 'warning: update available' }));
+      await expect(modelCommand([action, 'demo'])).rejects.toMatchObject({ code: 'UNKNOWN' });
+    },
+  );
+
+  it('keeps the subprocess error when content fails with partial stdout', async () => {
+    setMesheryctlRunner(async () => ({ stdout: '{', stderr: 'HTTP 401', exitCode: 1 }));
+    await expect(modelCommand(['content', 'demo'])).rejects.toMatchObject({
+      code: 'AUTH_REQUIRED',
+    });
+  });
+
   it('returns JSON content verbatim', async () => {
     const json = '{\n  "name": "kubernetes",\n  "version": "v1.0.0"\n}\n';
     setMesheryctlRunner(async (_bin, args) => {
@@ -887,6 +963,50 @@ describe('MESHERYCTL_INCOMPATIBLE', () => {
   });
 });
 
+describe('mapMesheryctlError authentication classification', () => {
+  it.each([
+    ['ErrUnauthenticated', 'Error: Unauthenticated User\nAccess to this resource is unauthorized.'],
+    [
+      'ErrInvalidToken',
+      'Error: Invalid authentication Token\nThe authentication token has expired or is invalid.',
+    ],
+    [
+      'ErrAttachAuthToken',
+      'Error: Authentication token Not Found\nLog in with `mesheryctl system login`',
+    ],
+    ['a not-logged-in remedy', "Error: You haven't logged in to Meshery."],
+    ['an HTTP 401 response', 'Error: request failed with status code 401'],
+  ])('maps %s to AUTH_REQUIRED', (_label, stderr) => {
+    const err = mapMesheryctlError(stderr, 1);
+    expect(err.code).toBe('AUTH_REQUIRED');
+    expect(err.suggestions.join(' ')).toMatch(/mesheryctl system login/);
+  });
+
+  it.each([
+    ['a design named oauth2-proxy', 'Error: design "oauth2-proxy" not found'],
+    [
+      'a model named authentication-operator',
+      'Error: model "authentication-operator" does not exist',
+    ],
+    ['a quoted name containing unauthorized', 'Error: design "unauthorized-access" not found'],
+    [
+      'a file whose name contains auth',
+      'Error: open ./author-notes.yaml: no such file or directory',
+    ],
+  ])('maps %s to NOT_FOUND', (_label, stderr) => {
+    expect(mapMesheryctlError(stderr, 1).code).toBe('NOT_FOUND');
+  });
+
+  it('does not treat a YAML parser "token" error as an authentication failure', () => {
+    const err = mapMesheryctlError(
+      'Error: yaml: line 1: found character that cannot start any token',
+      1,
+    );
+    expect(err.code).toBe('UNKNOWN');
+    expect(err.suggestions.join(' ')).not.toMatch(/system login/);
+  });
+});
+
 describe('unknown flags non-zero path via commands', () => {
   it('design list unknown flag', async () => {
     await expect(designCommand(['list', '--bogus'])).rejects.toMatchObject({
@@ -946,7 +1066,7 @@ describe('view and content positional arguments', () => {
       let calledArgs: string[] = [];
       setMesheryctlRunner(async (_bin, args) => {
         calledArgs = args;
-        return ok('{"name":"Pod Liveness"}');
+        return ok('{"name":"Pod Liveness","patternFile":"name: Pod Liveness"}');
       });
       await command([sub, flag, value, 'Pod Liveness']);
       expect(calledArgs).toContain('Pod Liveness');
@@ -968,6 +1088,49 @@ describe('view and content positional arguments', () => {
         process.exitCode = previousExitCode;
       }
       expect(calledArgs).toEqual([domain, 'view', '--output-format', 'json', '--', '--fields']);
+    },
+  );
+});
+
+describe('no-positional commands reject unexpected positionals', () => {
+  const noPositionalCommands: Array<
+    [string, string, (args: string[]) => Promise<string>, string[]]
+  > = [
+    ['connection', 'list', connectionCommand, ['--kind', 'kubernetes']],
+    ['design', 'list', designCommand, ['--page', '1']],
+    ['model', 'list', modelCommand, ['--pagesize', '5']],
+    ['component', 'list', componentCommand, ['--fields', 'name']],
+    ['system', 'status', systemCommand, []],
+    ['system', 'context', systemCommand, []],
+  ];
+
+  it.each(noPositionalCommands)(
+    '%s %s rejects unexpected positionals before making API calls',
+    async (domain, sub, command, validFlags) => {
+      setServerAuth(fakeAuth);
+      let fetched = false;
+      setServerFetcher(async () => {
+        fetched = true;
+        return jsonResponse({});
+      });
+
+      const cases = [
+        [sub, 'unexpected'],
+        [sub, 'first', 'second'],
+        [sub, ...validFlags, 'unexpected'],
+        [sub, 'unexpected', ...validFlags],
+        [sub, '--', 'unexpected'],
+        [sub, '--', '--dash-arg'],
+      ];
+
+      for (const args of cases) {
+        await expect(command(args)).rejects.toMatchObject({
+          code: 'VALIDATION_ERROR',
+          message: `mesheryctl-axi ${domain} ${sub} does not accept positional arguments`,
+          suggestions: [`mesheryctl-axi ${domain} ${sub} --help`],
+        });
+      }
+      expect(fetched).toBe(false);
     },
   );
 });

@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-import { rejectUnknownFlags } from '../args.js';
+import { rejectPositionals, rejectUnknownFlags } from '../args.js';
 import { loadMesheryAuth, tryLoadMesheryAuth } from '../config.js';
 import { AxiError } from '../errors.js';
 import { API } from '../paths.js';
@@ -160,9 +160,11 @@ export async function systemCommand(args: string[]): Promise<string> {
   switch (sub) {
     case 'status':
       rejectUnknownFlags(args.slice(1), SYSTEM_FLAGS.status, 'system', 'status');
+      rejectPositionals(args.slice(1), [], 'system status');
       return systemStatus();
     case 'context':
       rejectUnknownFlags(args.slice(1), SYSTEM_FLAGS.context, 'system', 'context');
+      rejectPositionals(args.slice(1), [], 'system context');
       return systemContext();
     default:
       throw new AxiError(`Unknown subcommand: ${sub}`, 'VALIDATION_ERROR', [
