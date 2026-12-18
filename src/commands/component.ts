@@ -1,7 +1,7 @@
 import { getSinglePositional, rejectPositionals, rejectUnknownFlags } from '../args.js';
 import { AxiError } from '../errors.js';
-import { selectFields } from '../fields.js';
-import { asObject, mesheryctlJson } from '../mesheryctl.js';
+import { selectFields, selectViewFields } from '../fields.js';
+import { asObject, mesheryctlJson, mesheryctlViewArgv } from '../mesheryctl.js';
 import { API } from '../paths.js';
 import { listQueryFromFlags, listTotal, nextPage, serverGetJson } from '../server.js';
 import { getSuggestions } from '../suggestions.js';
@@ -48,7 +48,7 @@ const viewSchema: FieldDef[] = [
  * Exported so the mesheryctl contract suite can check it against a real binary.
  */
 export function componentViewArgv(name: string, format: string): string[] {
-  return ['component', 'view', name, '--output-format', format];
+  return mesheryctlViewArgv('component', name, format);
 }
 
 function normalizeComponent(item: Record<string, unknown>): Record<string, unknown> {
@@ -113,7 +113,7 @@ async function listComponents(args: string[]): Promise<string> {
 }
 
 async function viewComponent(args: string[]): Promise<string> {
-  const schema = selectFields(args, viewSchema, viewSchema, 'component view');
+  const schema = selectViewFields(args, viewSchema, viewSchema, 'component view');
   const name = getSinglePositional(args, ['--fields'], 'component view');
   if (!name) {
     throw new AxiError(

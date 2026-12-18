@@ -2,6 +2,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { main } from '../src/cli.js';
 import { componentCommand } from '../src/commands/component.js';
 import { connectionCommand } from '../src/commands/connection.js';
 import { designCommand } from '../src/commands/design.js';
@@ -349,6 +350,22 @@ describe('design content', () => {
   it('returns the stored YAML verbatim by default', async () => {
     setMesheryctlRunner(async () => ok(JSON.stringify({ name: 'outer', patternFile: yaml })));
     expect(await designCommand(['content', 'outer'])).toBe(yaml);
+  });
+
+  it('keeps the default YAML for a literal --format=json design name', async () => {
+    setMesheryctlRunner(async (_bin, args) => {
+      expect(args).toEqual(['design', 'view', '--output-format', 'json', '--', '--format=json']);
+      return ok(JSON.stringify({ name: '--format=json', patternFile: yaml }));
+    });
+    expect(await designCommand(['content', '--', '--format=json'])).toBe(yaml);
+  });
+
+  it('honors an explicit format before a literal design name', async () => {
+    setMesheryctlRunner(async () =>
+      ok(JSON.stringify({ name: '--format=yaml', patternFile: yaml })),
+    );
+    const out = await designCommand(['content', '--format', 'json', '--', '--format=yaml']);
+    expect(JSON.parse(out)).toEqual(document);
   });
 
   it.each([
@@ -1069,6 +1086,24 @@ describe('view and content positional arguments', () => {
       });
       await command([sub, flag, value, 'Pod Liveness']);
       expect(calledArgs).toContain('Pod Liveness');
+    },
+  );
+
+  it.each(commands.filter(([, sub]) => sub === 'view'))(
+    '%s %s forwards a flag-like name as a literal through the CLI',
+    async (domain, sub) => {
+      let calledArgs: string[] = [];
+      setMesheryctlRunner(async (_bin, args) => {
+        calledArgs = args;
+        return ok('{"name":"--fields"}');
+      });
+      const previousExitCode = process.exitCode;
+      try {
+        await main({ argv: [domain, sub, '--', '--fields'], stdout: { write: () => true } });
+      } finally {
+        process.exitCode = previousExitCode;
+      }
+      expect(calledArgs).toEqual([domain, 'view', '--output-format', 'json', '--', '--fields']);
     },
   );
 });
