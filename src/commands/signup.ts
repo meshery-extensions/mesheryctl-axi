@@ -1,5 +1,11 @@
 import { rejectPositionals, rejectUnknownFlags } from '../args.js';
-import { AxiError, AxiRateLimitError, mapMesheryctlError } from '../errors.js';
+import {
+  AxiError,
+  AxiRateLimitError,
+  REQUIRED_SIGNUP_MESHERYCTL_HINT,
+  mapMesheryctlError,
+  mesheryctlIncompatibleError,
+} from '../errors.js';
 import { mesheryctlRaw } from '../mesheryctl.js';
 import { isLoopbackHost } from '../server.js';
 import { getSuggestions, suggestionValue } from '../suggestions.js';
@@ -31,6 +37,7 @@ flags{verify}:
 flags{resend}:
   --signup-id <uuid>
 notes:
+  requires mesheryctl ${REQUIRED_SIGNUP_MESHERYCTL_HINT} (non-interactive system signup start/verify/resend)
   remote providers must use https://; http:// is allowed only on loopback hosts
   never pass a password on the command line; passwords and tokens are never echoed
 examples:
@@ -291,7 +298,7 @@ function redactSignupText(text: string, secrets: readonly string[]): string {
     if (cleanSecret) out = out.replaceAll(cleanSecret, '[redacted]');
   }
   return out.replace(
-    /("(?:password|accessToken|token|codeVerifier)"\s*:\s*")[^"]*(")/gi,
+    /("(?:password|accessToken|token|codeVerifier|refreshToken|secret)"\s*:\s*")(?:\\.|[^"\\])*(")/gi,
     '$1[redacted]$2',
   );
 }
@@ -379,6 +386,13 @@ function cleanMesheryctlMessage(text: string): string {
   return raw.slice(0, 240) || 'Sign-up failed';
 }
 
+const SIGNUP_ERROR_OPTIONS = {
+  requiredVersion: REQUIRED_SIGNUP_MESHERYCTL_HINT,
+  incompatibleNotes: [
+    `Non-interactive \`system signup\` subcommands require mesheryctl ${REQUIRED_SIGNUP_MESHERYCTL_HINT} (or MESHERYCTL_BIN set to a newer build)`,
+  ],
+} as const;
+
 function signupFailureSuggestions(step: SignupStep, text: string, signupId?: string): string[] {
   const idPart = signupId ? ` --signup-id ${suggestionValue(signupId)}` : '';
   if (/system login/i.test(text)) {
@@ -446,9 +460,18 @@ async function executeSignupStep(
     ]);
   }
 
-  const combined = redactSignupText(result.stderr || result.stdout, secrets);
-  if (/unknown flag|unknown command|unknown shorthand/i.test(combined)) {
-    throw mapMesheryctlError(combined, result.exitCode);
+  const combined = redactSignupText(
+    [result.stderr, result.stdout].filter((part) => part.trim() !== '').join('\n'),
+    secrets,
+  );
+  if (
+    /unknown flag|unknown command|unknown shorthand|needs an interactive terminal/i.test(combined)
+  ) {
+    throw mesheryctlIncompatibleError(
+      cleanMesheryctlMessage(combined),
+      SIGNUP_ERROR_OPTIONS.requiredVersion,
+      SIGNUP_ERROR_OPTIONS.incompatibleNotes,
+    );
   }
 
   const message = cleanMesheryctlMessage(combined);
@@ -471,7 +494,7 @@ async function executeSignupStep(
       signupFailureSuggestions(step, combined, requestedSignupId),
     );
   }
-  throw mapMesheryctlError(combined, result.exitCode);
+  throw mapMesheryctlError(combined, result.exitCode, SIGNUP_ERROR_OPTIONS);
 }
 
 async function signupStart(args: string[]): Promise<string> {

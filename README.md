@@ -36,7 +36,7 @@ npx -y mesheryctl-axi
 ### Prerequisites
 
 - **Node.js 22.13+ or 24+**
-- **`mesheryctl` installed and authenticated.** This package spawns `mesheryctl`; it does not embed Meshery.
+- **`mesheryctl` installed and authenticated.** This package spawns `mesheryctl`; it does not embed Meshery. (Non-interactive `system signup` requires `mesheryctl` `v1.0.89+`.)
   - Install: https://docs.meshery.io/installation
   - Override the binary: `MESHERYCTL_BIN=/path/to/mesheryctl`
 

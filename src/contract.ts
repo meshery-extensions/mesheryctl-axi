@@ -20,6 +20,52 @@ export interface MesheryctlContractCase {
   flags: string[];
   /** Representative full argv the wrapper sends. */
   argv: string[];
+  /**
+   * Minimum released `mesheryctl` version (`X.Y.Z`) required by this case.
+   * Used by `test/contract/mesheryctl.test.ts` to gate unreleased subcommands
+   * against older `latest` binaries without hiding future regressions.
+   */
+  minVersion?: string;
+}
+
+export type SemverTuple = readonly [number, number, number];
+
+const ANSI_CSI_PATTERN = new RegExp(`${String.fromCharCode(0x1b)}\\[[0-9;]*m`, 'g');
+
+/** Parse `X.Y.Z` (with optional `v` prefix / pre-release suffix) into numeric tuple. */
+export function parseSemver(raw: string): SemverTuple | null {
+  const match = /^v?(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/.exec(raw.trim());
+  if (!match) return null;
+  return [Number(match[1]), Number(match[2]), Number(match[3])];
+}
+
+/** Extract the installed CLI client version from `mesheryctl version` output. */
+export function parseMesheryctlClientVersion(output: string): SemverTuple | null {
+  const plain = output.replace(ANSI_CSI_PATTERN, '');
+  const clientMatch = /\bClient\b[\s│|:]+(v?\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)/i.exec(plain);
+  if (clientMatch?.[1]) return parseSemver(clientMatch[1]);
+  const lineMatch = /^v?(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)$/m.exec(plain.trim());
+  return lineMatch?.[1] ? parseSemver(lineMatch[1]) : null;
+}
+
+/** True when `actual` is greater than or equal to `minVersion`. */
+export function meetsMinVersion(actual: SemverTuple, minVersion: string): boolean {
+  const req = parseSemver(minVersion);
+  if (!req) return true;
+  if (actual[0] !== req[0]) return actual[0] > req[0];
+  if (actual[1] !== req[1]) return actual[1] > req[1];
+  return actual[2] >= req[2];
+}
+
+/** Skip reason when the installed release is older than `c.minVersion`, unless `strict` is set. */
+export function contractCaseSkipReason(
+  c: Pick<MesheryctlContractCase, 'axi' | 'minVersion'>,
+  clientVersion: SemverTuple | null,
+  strict = false,
+): string | undefined {
+  if (strict || !c.minVersion || !clientVersion) return undefined;
+  if (meetsMinVersion(clientVersion, c.minVersion)) return undefined;
+  return `${c.axi} requires mesheryctl >= v${c.minVersion} (detected v${clientVersion.join('.')})`;
 }
 
 function viewCase(axi: string, path: string[], argv: string[]): MesheryctlContractCase {
@@ -29,8 +75,8 @@ function viewCase(axi: string, path: string[], argv: string[]): MesheryctlContra
 /**
  * Every argv this package sends to the `mesheryctl` binary. Lists, status,
  * and context go through the Server API or local config instead (see #5), so
- * only `view` and `import` calls appear here. Add a case here whenever a command starts
- * spawning a new `mesheryctl` subcommand or flag.
+ * only `view`, `import`, and `system signup` calls appear here. Add a case here
+ * whenever a command starts spawning a new `mesheryctl` subcommand or flag.
  */
 export const MESHERYCTL_CONTRACT_CASES: MesheryctlContractCase[] = [
   {
@@ -51,9 +97,12 @@ export const MESHERYCTL_CONTRACT_CASES: MesheryctlContractCase[] = [
   viewCase('model content', ['model', 'view'], modelViewArgv('<name>', 'yaml')),
   viewCase('component view', ['component', 'view'], componentViewArgv('<name>', 'json')),
   viewCase('connection view', ['connection', 'view'], connectionViewArgv('<id>', 'json')),
+  // Non-interactive `system signup` subcommands landed after v1.0.88 (meshery/meshery#25092);
+  // keep them gated until `v1.0.89` is released so PR contract runs against v1.0.88 pass.
   {
     axi: 'system signup start',
     path: ['system', 'signup', 'start'],
+    minVersion: '1.0.89',
     flags: [
       '--provider',
       '--email',
@@ -74,12 +123,14 @@ export const MESHERYCTL_CONTRACT_CASES: MesheryctlContractCase[] = [
   {
     axi: 'system signup verify',
     path: ['system', 'signup', 'verify'],
+    minVersion: '1.0.89',
     flags: ['--signup-id', '--code', '--output-format'],
     argv: signupVerifyArgv({ signupId: '<id>', code: '123456' }),
   },
   {
     axi: 'system signup resend',
     path: ['system', 'signup', 'resend'],
+    minVersion: '1.0.89',
     flags: ['--signup-id', '--output-format'],
     argv: signupResendArgv({ signupId: '<id>' }),
   },

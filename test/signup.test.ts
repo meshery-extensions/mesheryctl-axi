@@ -2,7 +2,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { main } from '../src/cli.js';
 import { setSignupStdinReader } from '../src/commands/signup.js';
 import { systemCommand } from '../src/commands/system.js';
-import { AxiError, AxiRateLimitError } from '../src/errors.js';
+import {
+  MESHERYCTL_CONTRACT_CASES,
+  contractCaseSkipReason,
+  meetsMinVersion,
+  parseMesheryctlClientVersion,
+} from '../src/contract.js';
+import { AxiError, AxiRateLimitError, REQUIRED_SIGNUP_MESHERYCTL_HINT } from '../src/errors.js';
 import { mesheryctlRaw, setMesheryctlRunner, type ExecResult } from '../src/mesheryctl.js';
 
 const SIGNUP_ID = '11111111-2222-4333-8444-555555555555';
@@ -502,11 +508,11 @@ describe('system signup flows and output contract', () => {
     expect(start429.out).toContain('Wait 12s and retry: mesheryctl-axi system signup start');
   });
 
-  it('redacts echoed secrets from upstream stderr and unexpected error outputs', async () => {
+  it('redacts echoed secrets and JSON-escaped secret strings from upstream diagnostics', async () => {
     setSignupStdinReader(async () => `${SECRET_PW}\n`);
     setMesheryctlRunner(async () => ({
       stdout: '',
-      stderr: `Error: Sign-up was refused (${SECRET_PW} {"token":"${SECRET_TOKEN}"})\nError code: mesheryctl-1271\n`,
+      stderr: `Error: Sign-up was refused (${SECRET_PW} {"token":"${SECRET_TOKEN}","password":"prefix\\"suffix\\\\tail","accessToken":"tok\\"end"})\nError code: mesheryctl-1271\n`,
       exitCode: 1,
     }));
 
@@ -529,6 +535,9 @@ describe('system signup flows and output contract', () => {
     expect(out).toContain('[redacted]');
     expect(out).not.toContain(SECRET_PW);
     expect(out).not.toContain(SECRET_TOKEN);
+    expect(out).not.toContain('suffix');
+    expect(out).not.toContain('tail');
+    expect(out).not.toContain('end"');
   });
 
   it('maps upstream non-HTTPS remote provider refusal to VALIDATION_ERROR and email_in_use to UNKNOWN (not AUTH_REQUIRED)', async () => {
@@ -582,15 +591,62 @@ describe('system signup flows and output contract', () => {
     });
   });
 
-  it('maps unsupported older mesheryctl binary to MESHERYCTL_INCOMPATIBLE', async () => {
-    setMesheryctlRunner(async () => ({
-      stdout: '',
-      stderr: 'Error: unknown command "start" for "mesheryctl system signup"\n',
-      exitCode: 1,
-    }));
-    await expect(
-      systemCommand(['signup', 'resend', '--signup-id', SIGNUP_ID]),
-    ).rejects.toMatchObject({ code: 'MESHERYCTL_INCOMPATIBLE' });
+  it.each([
+    'Error: unknown command "start" for "mesheryctl system signup"\n',
+    'Error: unknown flag: --password-stdin\n',
+    'Error: Sign-up needs an interactive terminal\n',
+  ])(
+    'maps unsupported older mesheryctl binary (%s) to MESHERYCTL_INCOMPATIBLE with signup version guidance',
+    async (stderr) => {
+      setMesheryctlRunner(async () => ({ stdout: '', stderr, exitCode: 1 }));
+      let thrown: unknown;
+      try {
+        await systemCommand(['signup', 'resend', '--signup-id', SIGNUP_ID]);
+      } catch (e) {
+        thrown = e;
+      }
+      expect(thrown).toBeInstanceOf(AxiError);
+      const err = thrown as AxiError;
+      expect(err.code).toBe('MESHERYCTL_INCOMPATIBLE');
+      const joined = err.suggestions.join(' ');
+      expect(joined).toContain(REQUIRED_SIGNUP_MESHERYCTL_HINT);
+      expect(joined).not.toContain('v1.0.69');
+      expect(joined).not.toContain('List/status reporting');
+    },
+  );
+});
+
+describe('signup contract version gating', () => {
+  it('marks all three signup contract cases with minVersion 1.0.89 and parses mesheryctl version output', () => {
+    const signupCases = MESHERYCTL_CONTRACT_CASES.filter((c) => c.axi.startsWith('system signup'));
+    expect(signupCases.map((c) => c.axi)).toEqual([
+      'system signup start',
+      'system signup verify',
+      'system signup resend',
+    ]);
+    for (const c of signupCases) {
+      expect(c.minVersion).toBe('1.0.89');
+    }
+
+    const v1088Output = [
+      '         Version  GitSHA',
+      'Client   v1.0.88  abcdef1',
+      'Server   v0.8.0   1234567',
+    ].join('\n');
+    const detected1088 = parseMesheryctlClientVersion(v1088Output);
+    expect(detected1088).toEqual([1, 0, 88]);
+    expect(meetsMinVersion(detected1088!, '1.0.89')).toBe(false);
+    expect(contractCaseSkipReason(signupCases[0]!, detected1088)).toContain('v1.0.89');
+    expect(contractCaseSkipReason(signupCases[0]!, detected1088, true)).toBeUndefined();
+
+    const v1089Output = '│ Client │ v1.0.89 │ abcdef2 │\n│ Server │ unavailable │ unavailable │';
+    const detected1089 = parseMesheryctlClientVersion(v1089Output);
+    expect(detected1089).toEqual([1, 0, 89]);
+    expect(meetsMinVersion(detected1089!, '1.0.89')).toBe(true);
+    expect(contractCaseSkipReason(signupCases[0]!, detected1089)).toBeUndefined();
+
+    expect(parseMesheryctlClientVersion('Client  Not Set  unknown')).toBeNull();
+    expect(contractCaseSkipReason(signupCases[0]!, null)).toBeUndefined();
   });
 });
 
