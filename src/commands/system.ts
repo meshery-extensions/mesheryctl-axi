@@ -9,18 +9,23 @@ import { API } from '../paths.js';
 import { serverGetJson } from '../server.js';
 import { getSuggestions } from '../suggestions.js';
 import { field, renderDetail, renderHelp, renderOutput, type FieldDef } from '../toon.js';
+import { signupCommand } from './signup.js';
 
 export const SYSTEM_FLAGS: Record<string, readonly string[]> = {
   status: [],
   context: [],
+  signup: [],
 };
 
 export const SYSTEM_HELP = `usage: mesheryctl-axi system <subcommand>
-subcommands[2]:
-  status, context
+subcommands[3]:
+  status, context, signup <start|verify|resend>
 examples:
   mesheryctl-axi system status
   mesheryctl-axi system context
+  mesheryctl-axi system signup start -p Meshery --email jane@example.com --first-name Jane --last-name Doe --password-file ./pw.txt
+  mesheryctl-axi system signup verify --signup-id <id> --code 123456
+  mesheryctl-axi system signup resend --signup-id <id>
 `;
 
 const statusSchema: FieldDef[] = [
@@ -166,9 +171,11 @@ export async function systemCommand(args: string[]): Promise<string> {
       rejectUnknownFlags(args.slice(1), SYSTEM_FLAGS.context, 'system', 'context');
       rejectPositionals(args.slice(1), [], 'system context');
       return systemContext();
+    case 'signup':
+      return signupCommand(args.slice(1));
     default:
       throw new AxiError(`Unknown subcommand: ${sub}`, 'VALIDATION_ERROR', [
-        'Available subcommands: status, context',
+        'Available subcommands: status, context, signup',
         'mesheryctl-axi system --help',
       ]);
   }

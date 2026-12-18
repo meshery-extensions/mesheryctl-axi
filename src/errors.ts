@@ -7,21 +7,37 @@ export type ErrorCode =
   | 'MESHERYCTL_NOT_INSTALLED'
   | 'MESHERYCTL_INCOMPATIBLE'
   | 'PARTIAL_FAILURE'
+  | 'RATE_LIMITED'
   | 'UNKNOWN';
 
 export { AxiError, exitCodeForError };
+
+/** AxiError that carries pre-rendered TOON results printed ahead of the error block. */
+export class AxiResultsError extends AxiError {
+  constructor(
+    message: string,
+    code: ErrorCode,
+    readonly results: string,
+    suggestions: string[] = [],
+  ) {
+    super(message, code, suggestions);
+  }
+}
 
 /**
  * A command that ran but did not fully succeed. `results` is its normal TOON
  * output, printed ahead of the error so per-item outcomes are not lost.
  */
-export class AxiPartialFailureError extends AxiError {
-  constructor(
-    message: string,
-    readonly results: string,
-    suggestions: string[] = [],
-  ) {
-    super(message, 'PARTIAL_FAILURE', suggestions);
+export class AxiPartialFailureError extends AxiResultsError {
+  constructor(message: string, results: string, suggestions: string[] = []) {
+    super(message, 'PARTIAL_FAILURE', results, suggestions);
+  }
+}
+
+/** A rate-limited request that still emits structured TOON status and retry guidance. */
+export class AxiRateLimitError extends AxiResultsError {
+  constructor(message: string, results: string, suggestions: string[] = []) {
+    super(message, 'RATE_LIMITED', results, suggestions);
   }
 }
 

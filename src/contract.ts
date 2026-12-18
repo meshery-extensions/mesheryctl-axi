@@ -3,6 +3,7 @@ import { connectionViewArgv } from './commands/connection.js';
 import { designImportArgv, designViewArgv } from './commands/design.js';
 import { modelImportArgv } from './commands/model-import.js';
 import { modelViewArgv } from './commands/model.js';
+import { signupResendArgv, signupStartArgv, signupVerifyArgv } from './commands/signup.js';
 
 /**
  * One wrapper-to-`mesheryctl` call the contract suite checks against a real
@@ -50,4 +51,36 @@ export const MESHERYCTL_CONTRACT_CASES: MesheryctlContractCase[] = [
   viewCase('model content', ['model', 'view'], modelViewArgv('<name>', 'yaml')),
   viewCase('component view', ['component', 'view'], componentViewArgv('<name>', 'json')),
   viewCase('connection view', ['connection', 'view'], connectionViewArgv('<id>', 'json')),
+  {
+    axi: 'system signup start',
+    path: ['system', 'signup', 'start'],
+    flags: [
+      '--provider',
+      '--email',
+      '--first-name',
+      '--last-name',
+      '--password-file',
+      '--password-stdin',
+      '--output-format',
+    ],
+    argv: signupStartArgv({
+      provider: '<provider>',
+      email: '<email>',
+      firstName: '<first>',
+      lastName: '<last>',
+      passwordFile: '<path>',
+    }),
+  },
+  {
+    axi: 'system signup verify',
+    path: ['system', 'signup', 'verify'],
+    flags: ['--signup-id', '--code', '--output-format'],
+    argv: signupVerifyArgv({ signupId: '<id>', code: '123456' }),
+  },
+  {
+    axi: 'system signup resend',
+    path: ['system', 'signup', 'resend'],
+    flags: ['--signup-id', '--output-format'],
+    argv: signupResendArgv({ signupId: '<id>' }),
+  },
 ];
