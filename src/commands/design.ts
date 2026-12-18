@@ -220,7 +220,9 @@ async function contentDesign(args: string[]): Promise<string> {
       'VALIDATION_ERROR',
     );
   }
-  const format = (getFlag(args, '--format') ?? 'yaml').toLowerCase();
+  const sepIndex = args.indexOf('--');
+  const flagArgs = sepIndex === -1 ? args : args.slice(0, sepIndex);
+  const format = (getFlag(flagArgs, '--format') ?? 'yaml').toLowerCase();
   if (format !== 'yaml' && format !== 'json') {
     throw new AxiError(`--format must be yaml or json (got ${format})`, 'VALIDATION_ERROR');
   }

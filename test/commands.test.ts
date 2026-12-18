@@ -352,6 +352,22 @@ describe('design content', () => {
     expect(await designCommand(['content', 'outer'])).toBe(yaml);
   });
 
+  it('keeps the default YAML for a literal --format=json design name', async () => {
+    setMesheryctlRunner(async (_bin, args) => {
+      expect(args).toEqual(['design', 'view', '--output-format', 'json', '--', '--format=json']);
+      return ok(JSON.stringify({ name: '--format=json', patternFile: yaml }));
+    });
+    expect(await designCommand(['content', '--', '--format=json'])).toBe(yaml);
+  });
+
+  it('honors an explicit format before a literal design name', async () => {
+    setMesheryctlRunner(async () =>
+      ok(JSON.stringify({ name: '--format=yaml', patternFile: yaml })),
+    );
+    const out = await designCommand(['content', '--format', 'json', '--', '--format=yaml']);
+    expect(JSON.parse(out)).toEqual(document);
+  });
+
   it.each([
     ['stored YAML', { patternFile: yaml }],
     ['stored JSON under the legacy field name', { pattern_file: JSON.stringify(document) }],
