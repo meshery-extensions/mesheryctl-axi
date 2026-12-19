@@ -36,7 +36,7 @@ npx -y mesheryctl-axi
 ### Prerequisites
 
 - **Node.js 22.13+ or 24+**
-- **`mesheryctl` installed and authenticated.** This package spawns `mesheryctl`; it does not embed Meshery.
+- **`mesheryctl` installed and authenticated.** This package spawns `mesheryctl`; it does not embed Meshery. (Non-interactive `system signup` requires `mesheryctl` `v1.0.89+`.)
   - Install: https://docs.meshery.io/installation
   - Override the binary: `MESHERYCTL_BIN=/path/to/mesheryctl`
 
@@ -218,7 +218,8 @@ help[2]:
 
 Errors contain `error`, `code`, and, when available, `help[]`. The error codes
 are `VALIDATION_ERROR`, `AUTH_REQUIRED`, `NOT_FOUND`,
-`MESHERYCTL_NOT_INSTALLED`, `MESHERYCTL_INCOMPATIBLE`, and `UNKNOWN`.
+`MESHERYCTL_NOT_INSTALLED`, `MESHERYCTL_INCOMPATIBLE`, `PARTIAL_FAILURE`,
+`RATE_LIMITED`, and `UNKNOWN`.
 `VALIDATION_ERROR` exits with code 2; other structured errors exit with code 1.
 
 #### 4. Add the agent instruction
@@ -295,7 +296,7 @@ make dev ARGS="model content <name> --format json"
 ```
 mesheryctl-axi                        # home
 mesheryctl-axi connection list|view
-mesheryctl-axi system status|context
+mesheryctl-axi system status|context|signup
 mesheryctl-axi design list|view|content|import|evaluate|deploy|undeploy
 mesheryctl-axi model list|view|content
 mesheryctl-axi component list|view
