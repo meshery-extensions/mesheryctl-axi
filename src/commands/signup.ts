@@ -287,20 +287,23 @@ function stripUnsafeChars(text: string): string {
   return out;
 }
 
+const SENSITIVE_JSON_FIELD_PATTERN =
+  /("(?:password|accessToken|token|codeVerifier|refreshToken|secret)"\s*:\s*")(?:\\.|[^"\\])*(")/gi;
+
 function redactSignupText(text: string, secrets: readonly string[]): string {
-  let out = text;
+  // Mask JSON secret fields before literal replacement so a password matching a
+  // field name (e.g. "accessToken") cannot mangle the key before its value is
+  // masked. Repeat after stripping unsafe chars in case invisible chars split a key.
+  let out = text.replace(SENSITIVE_JSON_FIELD_PATTERN, '$1[redacted]$2');
+  out = stripUnsafeChars(out).replace(SENSITIVE_JSON_FIELD_PATTERN, '$1[redacted]$2');
   for (const secret of secrets) {
     if (secret) out = out.replaceAll(secret, '[redacted]');
-  }
-  out = stripUnsafeChars(out);
-  for (const secret of secrets) {
     const cleanSecret = stripUnsafeChars(secret);
-    if (cleanSecret) out = out.replaceAll(cleanSecret, '[redacted]');
+    if (cleanSecret && cleanSecret !== secret) {
+      out = out.replaceAll(cleanSecret, '[redacted]');
+    }
   }
-  return out.replace(
-    /("(?:password|accessToken|token|codeVerifier|refreshToken|secret)"\s*:\s*")(?:\\.|[^"\\])*(")/gi,
-    '$1[redacted]$2',
-  );
+  return out;
 }
 
 type SignupStepStatus = 'code_sent' | 'verified' | 'provisioning' | 'rate_limited';

@@ -540,6 +540,35 @@ describe('system signup flows and output contract', () => {
     expect(out).not.toContain('end"');
   });
 
+  it('masks JSON secret field values before literal replacement when password matches a field name', async () => {
+    setSignupStdinReader(async () => 'accessToken\n');
+    setMesheryctlRunner(async () => ({
+      stdout: '',
+      stderr: `Error: Sign-up refused ({"accessToken":"${SECRET_TOKEN}"})\nError code: mesheryctl-1271\n`,
+      exitCode: 1,
+    }));
+
+    const { out, exitCode } = await runCli([
+      'system',
+      'signup',
+      'start',
+      '-p',
+      'Meshery',
+      '--email',
+      'jane@example.com',
+      '--first-name',
+      'Jane',
+      '--last-name',
+      'Doe',
+      '--password-stdin',
+    ]);
+
+    expect(exitCode).toBe(1);
+    expect(out).toContain('[redacted]');
+    expect(out).not.toContain('accessToken');
+    expect(out).not.toContain(SECRET_TOKEN);
+  });
+
   it('maps upstream non-HTTPS remote provider refusal to VALIDATION_ERROR and email_in_use to UNKNOWN (not AUTH_REQUIRED)', async () => {
     setMesheryctlRunner(async () => ({
       stdout: '',
