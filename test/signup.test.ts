@@ -569,6 +569,38 @@ describe('system signup flows and output contract', () => {
     expect(out).not.toContain(SECRET_TOKEN);
   });
 
+  it('redacts the full password when the password itself contains a sensitive JSON field', async () => {
+    const jsonShapedPw = 'AlphaPrefix{"token":"hunter2secret"}OmegaSuffix';
+    setSignupStdinReader(async () => `${jsonShapedPw}\n`);
+    setMesheryctlRunner(async () => ({
+      stdout: '',
+      stderr: `Error: Sign-up refused (${jsonShapedPw})\nError code: mesheryctl-1271\n`,
+      exitCode: 1,
+    }));
+
+    const { out, exitCode } = await runCli([
+      'system',
+      'signup',
+      'start',
+      '-p',
+      'Meshery',
+      '--email',
+      'jane@example.com',
+      '--first-name',
+      'Jane',
+      '--last-name',
+      'Doe',
+      '--password-stdin',
+    ]);
+
+    expect(exitCode).toBe(1);
+    expect(out).toContain('[redacted]');
+    expect(out).not.toContain('AlphaPrefix');
+    expect(out).not.toContain('OmegaSuffix');
+    expect(out).not.toContain('hunter2secret');
+    expect(out).not.toContain('"token"');
+  });
+
   it('maps upstream non-HTTPS remote provider refusal to VALIDATION_ERROR and email_in_use to UNKNOWN (not AUTH_REQUIRED)', async () => {
     setMesheryctlRunner(async () => ({
       stdout: '',

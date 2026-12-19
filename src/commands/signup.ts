@@ -290,18 +290,30 @@ function stripUnsafeChars(text: string): string {
 const SENSITIVE_JSON_FIELD_PATTERN =
   /("(?:password|accessToken|token|codeVerifier|refreshToken|secret)"\s*:\s*")(?:\\.|[^"\\])*(")/gi;
 
+function normalizeForRedaction(text: string): string {
+  const maskedRaw = text.replace(SENSITIVE_JSON_FIELD_PATTERN, '$1[redacted]$2');
+  return stripUnsafeChars(maskedRaw).replace(SENSITIVE_JSON_FIELD_PATTERN, '$1[redacted]$2');
+}
+
 function redactSignupText(text: string, secrets: readonly string[]): string {
   // Mask JSON secret fields before literal replacement so a password matching a
   // field name (e.g. "accessToken") cannot mangle the key before its value is
-  // masked. Repeat after stripping unsafe chars in case invisible chars split a key.
-  let out = text.replace(SENSITIVE_JSON_FIELD_PATTERN, '$1[redacted]$2');
-  out = stripUnsafeChars(out).replace(SENSITIVE_JSON_FIELD_PATTERN, '$1[redacted]$2');
+  // masked. Normalize each secret the same way and replace longest-first so a
+  // password containing a JSON secret field is also redacted completely.
+  let out = normalizeForRedaction(text);
+  const variants = new Set<string>();
   for (const secret of secrets) {
-    if (secret) out = out.replaceAll(secret, '[redacted]');
-    const cleanSecret = stripUnsafeChars(secret);
-    if (cleanSecret && cleanSecret !== secret) {
-      out = out.replaceAll(cleanSecret, '[redacted]');
-    }
+    if (!secret) continue;
+    variants.add(secret);
+    const cleaned = stripUnsafeChars(secret);
+    if (cleaned) variants.add(cleaned);
+    const maskedRaw = secret.replace(SENSITIVE_JSON_FIELD_PATTERN, '$1[redacted]$2');
+    if (maskedRaw) variants.add(maskedRaw);
+    const maskedClean = normalizeForRedaction(secret);
+    if (maskedClean) variants.add(maskedClean);
+  }
+  for (const variant of [...variants].sort((a, b) => b.length - a.length)) {
+    out = out.replaceAll(variant, '[redacted]');
   }
   return out;
 }
