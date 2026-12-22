@@ -141,11 +141,18 @@ async function viewById(id: string, orgId: string): Promise<Record<string, unkno
  * would block an agent. Search the Server API instead and require one match.
  */
 async function viewByName(name: string, orgId: string): Promise<Record<string, unknown>> {
-  const payload = await serverGetJson<Record<string, unknown>>({
-    path: API.workspaces,
-    query: { orgId, search: name, page: 0, pagesize: 100 },
-  });
-  const matches = workspacesFrom(payload).filter(
+  // search is a substring match, so read every page before judging uniqueness.
+  const found: Record<string, unknown>[] = [];
+  for (let page = 0; ; page++) {
+    const payload = await serverGetJson<Record<string, unknown>>({
+      path: API.workspaces,
+      query: { orgId, search: name, page, pagesize: 100 },
+    });
+    const items = workspacesFrom(payload);
+    found.push(...items);
+    if (nextPage(page, 100, items.length, listTotal(payload)) === undefined) break;
+  }
+  const matches = found.filter(
     (item) => String(item['name'] ?? '').toLowerCase() === name.toLowerCase(),
   );
   if (matches.length === 0) {

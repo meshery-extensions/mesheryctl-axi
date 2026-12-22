@@ -203,6 +203,29 @@ describe('workspace view', () => {
     });
   });
 
+  it('reads every search page before deciding the name is unique', async () => {
+    setServerAuth(fakeAuth);
+    const pages: string[] = [];
+    setServerFetcher(async (url) => {
+      const page = new URL(url).searchParams.get('page') ?? '';
+      pages.push(page);
+      // page 0 is full of near-miss names; the second exact match is on page 1
+      const near = Array.from({ length: 100 }, (_, i) =>
+        apiWorkspace(1, { id: `near-${i}`, name: `dup-${i}` }),
+      );
+      return jsonResponse(
+        page === '0'
+          ? { totalCount: 102, workspaces: [apiWorkspace(0, { name: 'dup' }), ...near.slice(1)] }
+          : { totalCount: 102, workspaces: [apiWorkspace(2, { name: 'dup' }), near[0]] },
+      );
+    });
+
+    await expect(workspaceCommand(['view', 'dup', '--orgId', ORG])).rejects.toMatchObject({
+      code: 'VALIDATION_ERROR',
+    });
+    expect(pages).toEqual(['0', '1']);
+  });
+
   it('reports NOT_FOUND when no workspace has that exact name', async () => {
     setServerAuth(fakeAuth);
     setServerFetcher(async () => jsonResponse({ workspaces: [apiWorkspace(1)] }));
