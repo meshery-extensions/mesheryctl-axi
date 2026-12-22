@@ -14,6 +14,7 @@ export type MesheryctlRunner = (
   bin: string,
   args: string[],
   env: NodeJS.ProcessEnv,
+  stdin?: string,
 ) => Promise<ExecResult>;
 
 let runnerOverride: MesheryctlRunner | undefined;
@@ -51,10 +52,15 @@ function childEnv(): NodeJS.ProcessEnv {
   };
 }
 
-function defaultRunner(bin: string, args: string[], env: NodeJS.ProcessEnv): Promise<ExecResult> {
+function defaultRunner(
+  bin: string,
+  args: string[],
+  env: NodeJS.ProcessEnv,
+  stdin?: string,
+): Promise<ExecResult> {
   return new Promise((resolve) => {
     // execFile does not attach a TTY; combined with CI/TERM=dumb this stays non-interactive.
-    execFile(
+    const child = execFile(
       bin,
       args,
       {
@@ -80,14 +86,22 @@ function defaultRunner(bin: string, args: string[], env: NodeJS.ProcessEnv): Pro
         });
       },
     );
+    // Close child stdin (or write piped input) so non-interactive subprocesses
+    // receive EOF immediately; ignore EPIPE when the child exits before reading.
+    child.stdin?.on('error', () => {});
+    if (stdin !== undefined) {
+      child.stdin?.end(stdin);
+    } else {
+      child.stdin?.end();
+    }
   });
 }
 
-async function run(args: string[]): Promise<ExecResult> {
+async function run(args: string[], stdin?: string): Promise<ExecResult> {
   const bin = resolveMesheryctlBin();
   const env = childEnv();
   const runner = runnerOverride ?? defaultRunner;
-  return runner(bin, args, env);
+  return stdin !== undefined ? runner(bin, args, env, stdin) : runner(bin, args, env);
 }
 
 /** Execute mesheryctl and return parsed JSON. */
@@ -120,9 +134,9 @@ export async function mesheryctlExec(args: string[]): Promise<string> {
   return result.stdout;
 }
 
-/** Execute mesheryctl without throwing on non-zero (best-effort home slices). */
-export async function mesheryctlRaw(args: string[]): Promise<ExecResult> {
-  const result = await run(args);
+/** Execute mesheryctl without throwing on non-zero (best-effort home slices or custom parsing). */
+export async function mesheryctlRaw(args: string[], stdin?: string): Promise<ExecResult> {
+  const result = await run(args, stdin);
   if (result.stderr === 'ENOENT') throw missingMesheryctlError();
   return result;
 }
