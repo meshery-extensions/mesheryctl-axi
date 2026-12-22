@@ -162,6 +162,28 @@ describe('workspace view', () => {
     });
   });
 
+  it('maps the zero-value workspace mesheryctl prints for an unknown id to NOT_FOUND', async () => {
+    // Go's zero-value Workspace: what mesheryctl marshals when the server
+    // answers HTTP 200 with a null or error body for an unknown id.
+    setMesheryctlRunner(async () =>
+      ok(
+        JSON.stringify({
+          id: '00000000-0000-0000-0000-000000000000',
+          name: '',
+          description: '',
+          organizationId: '00000000-0000-0000-0000-000000000000',
+          createdAt: '0001-01-01T00:00:00Z',
+          updatedAt: '0001-01-01T00:00:00Z',
+          deletedAt: { Time: '0001-01-01T00:00:00Z', Valid: false },
+        }),
+      ),
+    );
+
+    await expect(workspaceCommand(['view', WS_ID, '--orgId', ORG])).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+  });
+
   it('resolves a name through the Server API instead of the interactive picker', async () => {
     setServerAuth(fakeAuth);
     setMesheryctlRunner(async () => {

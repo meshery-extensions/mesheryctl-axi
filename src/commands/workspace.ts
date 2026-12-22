@@ -123,17 +123,24 @@ async function listWorkspaces(args: string[]): Promise<string> {
 
 async function viewById(id: string, orgId: string): Promise<Record<string, unknown>> {
   const text = (await mesheryctlExec(workspaceViewArgv(id, orgId, 'json'))).trim();
-  // mesheryctl prints this line and exits 0 when the id does not exist.
-  if (text.startsWith('No workspace(s) found')) {
-    throw new AxiError(`No workspace found with id: ${id}`, 'NOT_FOUND', [
+  const notFound = () =>
+    new AxiError(`No workspace found with id: ${id}`, 'NOT_FOUND', [
       `mesheryctl-axi workspace list --orgId ${orgId}`,
     ]);
-  }
+  // mesheryctl prints this line and exits 0 when the id does not exist.
+  if (text.startsWith('No workspace(s) found')) throw notFound();
+  let parsed: Record<string, unknown>;
   try {
-    return asObject(JSON.parse(text));
+    parsed = asObject(JSON.parse(text));
   } catch {
     throw new AxiError(`Unexpected mesheryctl output: ${text.slice(0, 200)}`, 'UNKNOWN');
   }
+  // When the server answers 200 with a null/error body, mesheryctl exits 0
+  // and prints Go's zero-value workspace (nil UUID id).
+  if (!UUID.test(String(parsed['id'] ?? '')) || /^[0-]+$/.test(String(parsed['id']))) {
+    throw notFound();
+  }
+  return parsed;
 }
 
 /**
