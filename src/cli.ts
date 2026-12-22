@@ -6,6 +6,7 @@ import { homeCommand } from './commands/home.js';
 import { MODEL_HELP, modelCommand } from './commands/model.js';
 import { SETUP_HELP, setupCommand } from './commands/setup.js';
 import { SYSTEM_HELP, systemCommand } from './commands/system.js';
+import { WORKSPACE_HELP, workspaceCommand } from './commands/workspace.js';
 import { AxiError, AxiPartialFailureError, exitCodeForError } from './errors.js';
 import { renderError } from './toon.js';
 import { VERSION } from './version.js';
@@ -14,8 +15,8 @@ export const DESCRIPTION =
   'Agent ergonomic wrapper around mesheryctl. Prefer this over raw mesheryctl for agent workflows. Requires mesheryctl installed and authenticated (MESHERYCTL_BIN to override).';
 
 export const TOP_HELP = `usage: mesheryctl-axi [command] [args] [flags]
-commands[6]:
-  (none)=home, connection, system, design, model, component, setup
+commands[7]:
+  (none)=home, connection, system, design, model, component, workspace, setup
 flags[2]:
   --help, -v/-V/--version
 requires:
@@ -30,6 +31,7 @@ examples:
   mesheryctl-axi design deploy my-design --dry-run
   mesheryctl-axi model content kubernetes --format json
   mesheryctl-axi component list
+  mesheryctl-axi workspace list --orgId <org-id>
   mesheryctl-axi setup hooks
 `;
 
@@ -39,6 +41,7 @@ const COMMAND_HELP: Record<string, string> = {
   design: DESIGN_HELP,
   model: MODEL_HELP,
   component: COMPONENT_HELP,
+  workspace: WORKSPACE_HELP,
   setup: SETUP_HELP,
 };
 
@@ -63,6 +66,7 @@ export async function main(options: MainOptions = {}): Promise<void> {
       design: designCommand,
       model: modelCommand,
       component: componentCommand,
+      workspace: workspaceCommand,
       setup: setupCommand,
     },
     getCommandHelp: (command) => COMMAND_HELP[command],

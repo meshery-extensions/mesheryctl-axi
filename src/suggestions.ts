@@ -1,5 +1,5 @@
 export type SuggestionContext = {
-  domain: 'home' | 'connection' | 'system' | 'design' | 'model' | 'component';
+  domain: 'home' | 'connection' | 'system' | 'design' | 'model' | 'component' | 'workspace';
   action: string;
   isEmpty?: boolean;
   nextPage?: number;
@@ -8,6 +8,8 @@ export type SuggestionContext = {
   name?: string;
   /** Kubernetes context the command targeted, kept in follow-up commands. */
   context?: string;
+  /** Organization the command targeted, kept in follow-up workspace commands. */
+  orgId?: string;
 };
 
 /** Quote a value for a suggested shell command when it needs quoting. */
@@ -40,6 +42,12 @@ export function getSuggestions(ctx: SuggestionContext): string[] {
       if (action === 'list') hints.push('mesheryctl-axi connection view <id>');
       else hints.push('mesheryctl-axi connection list');
       break;
+    case 'workspace': {
+      const org = ` --orgId ${ctx.orgId === undefined ? '<org-id>' : suggestionValue(ctx.orgId)}`;
+      if (action === 'list') hints.push(`mesheryctl-axi workspace view <id>${org}`);
+      else hints.push(`mesheryctl-axi workspace list${org}`);
+      break;
+    }
     case 'system':
       if (action === 'status') hints.push('mesheryctl-axi system context');
       else hints.push('mesheryctl-axi system status');
