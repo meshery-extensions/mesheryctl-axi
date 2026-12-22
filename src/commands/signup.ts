@@ -288,34 +288,87 @@ function stripUnsafeChars(text: string): string {
 }
 
 const SENSITIVE_JSON_FIELD_PATTERN =
-  /("(?:password|accessToken|token|codeVerifier|refreshToken|secret)"\s*:\s*")(?:\\.|[^"\\])*(")/gi;
+  /("(?:password|accessToken|token|codeVerifier|refreshToken|secret)"\s*:\s*")((?:\\.|[^"\\])*)(")/gi;
 
-function normalizeForRedaction(text: string): string {
-  const maskedRaw = text.replace(SENSITIVE_JSON_FIELD_PATTERN, '$1[redacted]$2');
-  return stripUnsafeChars(maskedRaw).replace(SENSITIVE_JSON_FIELD_PATTERN, '$1[redacted]$2');
+function mergeRanges(ranges: Array<[number, number]>): Array<[number, number]> {
+  const first = ranges[0];
+  if (!first || ranges.length <= 1) return ranges;
+  ranges.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const merged: Array<[number, number]> = [];
+  let curStart = ranges[0]?.[0] ?? first[0];
+  let curEnd = ranges[0]?.[1] ?? first[1];
+  for (let i = 1; i < ranges.length; i++) {
+    const entry = ranges[i];
+    if (!entry) continue;
+    const [start, end] = entry;
+    if (start <= curEnd) {
+      if (end > curEnd) curEnd = end;
+    } else {
+      merged.push([curStart, curEnd]);
+      curStart = start;
+      curEnd = end;
+    }
+  }
+  merged.push([curStart, curEnd]);
+  return merged;
 }
 
-function redactSignupText(text: string, secrets: readonly string[]): string {
-  // Mask JSON secret fields before literal replacement so a password matching a
-  // field name (e.g. "accessToken") cannot mangle the key before its value is
-  // masked. Normalize each secret the same way and replace longest-first so a
-  // password containing a JSON secret field is also redacted completely.
-  let out = normalizeForRedaction(text);
+function collectSecretVariants(secrets: readonly string[]): string[] {
   const variants = new Set<string>();
   for (const secret of secrets) {
     if (!secret) continue;
-    variants.add(secret);
     const cleaned = stripUnsafeChars(secret);
-    if (cleaned) variants.add(cleaned);
-    const maskedRaw = secret.replace(SENSITIVE_JSON_FIELD_PATTERN, '$1[redacted]$2');
-    if (maskedRaw) variants.add(maskedRaw);
-    const maskedClean = normalizeForRedaction(secret);
-    if (maskedClean) variants.add(maskedClean);
+    for (const candidate of [secret, cleaned]) {
+      if (!candidate) continue;
+      variants.add(candidate);
+      const escaped = JSON.stringify(candidate).slice(1, -1);
+      if (escaped) variants.add(escaped);
+    }
   }
-  for (const variant of [...variants].sort((a, b) => b.length - a.length)) {
-    out = out.replaceAll(variant, '[redacted]');
+  return [...variants];
+}
+
+function redactSignupText(text: string, secrets: readonly string[]): string {
+  // Collect sensitive JSON field value spans and literal secret spans (raw,
+  // stripped, and JSON-escaped) on the same unmutated text, then merge and
+  // replace in one pass. This prevents a field-name password (e.g.
+  // "accessToken") from mangling a JSON key before masking its value, and
+  // prevents contextual field masking from breaking matches for JSON-shaped
+  // or boundary-crossing passwords.
+  const cleaned = stripUnsafeChars(text);
+  const ranges: Array<[number, number]> = [];
+
+  SENSITIVE_JSON_FIELD_PATTERN.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = SENSITIVE_JSON_FIELD_PATTERN.exec(cleaned)) !== null) {
+    const prefix = match[1];
+    const value = match[2];
+    if (prefix !== undefined && value !== undefined && value.length > 0) {
+      const start = match.index + prefix.length;
+      ranges.push([start, start + value.length]);
+    }
   }
-  return out;
+
+  for (const variant of collectSecretVariants(secrets)) {
+    let from = 0;
+    while (from <= cleaned.length - variant.length) {
+      const idx = cleaned.indexOf(variant, from);
+      if (idx === -1) break;
+      ranges.push([idx, idx + variant.length]);
+      from = idx + 1;
+    }
+  }
+
+  const merged = mergeRanges(ranges);
+  if (merged.length === 0) return cleaned;
+
+  let out = '';
+  let cursor = 0;
+  for (const [start, end] of merged) {
+    out += cleaned.slice(cursor, start) + '[redacted]';
+    cursor = end;
+  }
+  return out + cleaned.slice(cursor);
 }
 
 type SignupStepStatus = 'code_sent' | 'verified' | 'provisioning' | 'rate_limited';
