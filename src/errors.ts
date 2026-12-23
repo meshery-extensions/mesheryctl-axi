@@ -7,26 +7,50 @@ export type ErrorCode =
   | 'MESHERYCTL_NOT_INSTALLED'
   | 'MESHERYCTL_INCOMPATIBLE'
   | 'PARTIAL_FAILURE'
+  | 'RATE_LIMITED'
   | 'UNKNOWN';
 
 export { AxiError, exitCodeForError };
+
+/** AxiError that carries pre-rendered TOON results printed ahead of the error block. */
+export class AxiResultsError extends AxiError {
+  constructor(
+    message: string,
+    code: ErrorCode,
+    readonly results: string,
+    suggestions: string[] = [],
+  ) {
+    super(message, code, suggestions);
+  }
+}
 
 /**
  * A command that ran but did not fully succeed. `results` is its normal TOON
  * output, printed ahead of the error so per-item outcomes are not lost.
  */
-export class AxiPartialFailureError extends AxiError {
-  constructor(
-    message: string,
-    readonly results: string,
-    suggestions: string[] = [],
-  ) {
-    super(message, 'PARTIAL_FAILURE', suggestions);
+export class AxiPartialFailureError extends AxiResultsError {
+  constructor(message: string, results: string, suggestions: string[] = []) {
+    super(message, 'PARTIAL_FAILURE', results, suggestions);
+  }
+}
+
+/** A rate-limited request that still emits structured TOON status and retry guidance. */
+export class AxiRateLimitError extends AxiResultsError {
+  constructor(message: string, results: string, suggestions: string[] = []) {
+    super(message, 'RATE_LIMITED', results, suggestions);
   }
 }
 
 /** Minimum mesheryctl release this wrapper targets for view -o json paths. */
 export const REQUIRED_MESHERYCTL_HINT = 'v1.0.69+';
+
+/** Minimum mesheryctl release supporting non-interactive `system signup` subcommands. */
+export const REQUIRED_SIGNUP_MESHERYCTL_HINT = 'v1.0.89+';
+
+export interface MapMesheryctlErrorOptions {
+  requiredVersion?: string;
+  incompatibleNotes?: readonly string[];
+}
 
 export function mesheryctlNotInstalledError(): AxiError {
   return new AxiError(
@@ -39,11 +63,17 @@ export function mesheryctlNotInstalledError(): AxiError {
   );
 }
 
-export function mesheryctlIncompatibleError(detail: string): AxiError {
-  return new AxiError(detail, 'MESHERYCTL_INCOMPATIBLE', [
-    `Upgrade mesheryctl to ${REQUIRED_MESHERYCTL_HINT} (or newer)`,
-    'Install: https://docs.meshery.io/installation',
+export function mesheryctlIncompatibleError(
+  detail: string,
+  requiredVersion = REQUIRED_MESHERYCTL_HINT,
+  notes: readonly string[] = [
     'List/status reporting uses the Meshery Server API when the CLI lacks -o json',
+  ],
+): AxiError {
+  return new AxiError(detail, 'MESHERYCTL_INCOMPATIBLE', [
+    `Upgrade mesheryctl to ${requiredVersion} (or newer)`,
+    'Install: https://docs.meshery.io/installation',
+    ...notes,
   ]);
 }
 
@@ -75,13 +105,20 @@ function isAuthFailure(text: string): boolean {
   return AUTH_FAILURE_PATTERNS.some((pattern) => pattern.test(unquoted));
 }
 
-export function mapMesheryctlError(stderr: string, exitCode: number): AxiError {
+export function mapMesheryctlError(
+  stderr: string,
+  exitCode: number,
+  options?: MapMesheryctlErrorOptions,
+): AxiError {
   const text = stderr.trim();
   const first = text.split('\n')[0] ?? '';
 
   if (/unknown flag|unknown command|unknown shorthand/i.test(text)) {
+    const requiredVersion = options?.requiredVersion ?? REQUIRED_MESHERYCTL_HINT;
     return mesheryctlIncompatibleError(
-      first || `mesheryctl rejected a flag/command (need ${REQUIRED_MESHERYCTL_HINT})`,
+      first || `mesheryctl rejected a flag/command (need ${requiredVersion})`,
+      requiredVersion,
+      options?.incompatibleNotes,
     );
   }
   if (isAuthFailure(text)) {

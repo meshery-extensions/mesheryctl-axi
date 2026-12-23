@@ -7,7 +7,7 @@ import { MODEL_HELP, modelCommand } from './commands/model.js';
 import { SETUP_HELP, setupCommand } from './commands/setup.js';
 import { SYSTEM_HELP, systemCommand } from './commands/system.js';
 import { WORKSPACE_HELP, workspaceCommand } from './commands/workspace.js';
-import { AxiError, AxiPartialFailureError, exitCodeForError } from './errors.js';
+import { AxiError, AxiResultsError, exitCodeForError } from './errors.js';
 import { renderError } from './toon.js';
 import { VERSION } from './version.js';
 
@@ -75,7 +75,7 @@ export async function main(options: MainOptions = {}): Promise<void> {
         error instanceof AxiError
           ? error
           : new AxiError(error instanceof Error ? error.message : String(error), 'UNKNOWN');
-      const results = axiError instanceof AxiPartialFailureError ? `${axiError.results}\n` : '';
+      const results = axiError instanceof AxiResultsError ? `${axiError.results}\n` : '';
       return {
         output: `${results}${renderError(axiError.message, axiError.code, axiError.suggestions)}\n`,
         exitCode: exitCodeForError(axiError),
