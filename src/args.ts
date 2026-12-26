@@ -60,6 +60,15 @@ export function hasFlag(args: string[], flag: string): boolean {
   return args.includes(flag);
 }
 
+/** True when --help or -h appears before `--`, so the command must not run. */
+export function hasHelpFlag(args: string[]): boolean {
+  for (const arg of args) {
+    if (arg === '--') break;
+    if (arg === '--help' || arg === '-h') return true;
+  }
+  return false;
+}
+
 /** Get the first positional arg (non-flag) starting from startIndex. */
 export function getPositional(
   args: string[],

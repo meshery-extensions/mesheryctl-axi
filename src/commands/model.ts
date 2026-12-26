@@ -1,4 +1,10 @@
-import { getFlag, getSinglePositional, rejectPositionals, rejectUnknownFlags } from '../args.js';
+import {
+  getFlag,
+  getSinglePositional,
+  hasHelpFlag,
+  rejectPositionals,
+  rejectUnknownFlags,
+} from '../args.js';
 import { AxiError } from '../errors.js';
 import { selectFields } from '../fields.js';
 import { asObject, mesheryctlExec, mesheryctlJson } from '../mesheryctl.js';
@@ -148,7 +154,7 @@ async function contentModel(args: string[]): Promise<string> {
 
 export async function modelCommand(args: string[]): Promise<string> {
   const sub = args[0];
-  if (sub === '--help' || sub === '-h' || sub === undefined) {
+  if (sub === undefined || hasHelpFlag(args)) {
     return MODEL_HELP;
   }
   switch (sub) {

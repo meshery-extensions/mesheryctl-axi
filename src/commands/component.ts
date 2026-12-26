@@ -1,4 +1,9 @@
-import { getSinglePositional, rejectPositionals, rejectUnknownFlags } from '../args.js';
+import {
+  getSinglePositional,
+  hasHelpFlag,
+  rejectPositionals,
+  rejectUnknownFlags,
+} from '../args.js';
 import { AxiError } from '../errors.js';
 import { selectFields } from '../fields.js';
 import { asObject, mesheryctlJson } from '../mesheryctl.js';
@@ -130,7 +135,7 @@ async function viewComponent(args: string[]): Promise<string> {
 
 export async function componentCommand(args: string[]): Promise<string> {
   const sub = args[0];
-  if (sub === '--help' || sub === '-h' || sub === undefined) {
+  if (sub === undefined || hasHelpFlag(args)) {
     return COMPONENT_HELP;
   }
   switch (sub) {

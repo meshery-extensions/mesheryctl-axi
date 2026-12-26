@@ -1,6 +1,7 @@
 import {
   getFlagValues,
   getSinglePositional,
+  hasHelpFlag,
   rejectPositionals,
   rejectUnknownFlags,
 } from '../args.js';
@@ -226,7 +227,7 @@ async function viewConnection(args: string[]): Promise<string> {
 
 export async function connectionCommand(args: string[]): Promise<string> {
   const sub = args[0];
-  if (sub === '--help' || sub === '-h' || sub === undefined) {
+  if (sub === undefined || hasHelpFlag(args)) {
     return CONNECTION_HELP;
   }
   switch (sub) {

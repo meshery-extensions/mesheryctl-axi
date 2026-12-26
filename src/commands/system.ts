@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-import { rejectPositionals, rejectUnknownFlags } from '../args.js';
+import { hasHelpFlag, rejectPositionals, rejectUnknownFlags } from '../args.js';
 import { loadMesheryAuth, tryLoadMesheryAuth } from '../config.js';
 import { AxiError } from '../errors.js';
 import { API } from '../paths.js';
@@ -159,7 +159,8 @@ async function systemContext(): Promise<string> {
 
 export async function systemCommand(args: string[]): Promise<string> {
   const sub = args[0];
-  if (sub === '--help' || sub === '-h' || sub === undefined) {
+  // signup prints its own help.
+  if (sub === undefined || (sub !== 'signup' && hasHelpFlag(args))) {
     return SYSTEM_HELP;
   }
   switch (sub) {

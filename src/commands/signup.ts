@@ -1,4 +1,4 @@
-import { rejectPositionals, rejectUnknownFlags } from '../args.js';
+import { hasHelpFlag, rejectPositionals, rejectUnknownFlags } from '../args.js';
 import {
   AxiError,
   AxiRateLimitError,
@@ -152,14 +152,6 @@ export function signupResendArgv(opts: SignupResendOptions): string[] {
     '--output-format',
     'json',
   ];
-}
-
-function hasHelpFlag(args: string[]): boolean {
-  for (const arg of args) {
-    if (arg === '--') break;
-    if (arg === '--help' || arg === '-h') return true;
-  }
-  return false;
 }
 
 function parseStepFlags(
