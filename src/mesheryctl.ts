@@ -5,6 +5,8 @@ export interface ExecResult {
   stdout: string;
   stderr: string;
   exitCode: number;
+  /** Set when mesheryctl was stopped before it finished, so stdout is incomplete. */
+  interrupted?: string;
 }
 
 const MAX_BUFFER_BYTES = 10 * 1024 * 1024; // 10 MB
@@ -52,6 +54,14 @@ function childEnv(): NodeJS.ProcessEnv {
   };
 }
 
+/** Explain why mesheryctl stopped early, or undefined when it exited by itself. */
+function interruption(error: ExecFileException | null): string | undefined {
+  if ((error as NodeJS.ErrnoException | null)?.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') {
+    return `mesheryctl output exceeded the ${MAX_BUFFER_BYTES / (1024 * 1024)} MB limit`;
+  }
+  return error?.signal ? `mesheryctl was stopped by ${error.signal} before it finished` : undefined;
+}
+
 function defaultRunner(
   bin: string,
   args: string[],
@@ -83,6 +93,7 @@ function defaultRunner(
           stdout: stdout ?? '',
           stderr: stderr ?? '',
           exitCode,
+          interrupted: interruption(error),
         });
       },
     );
@@ -120,6 +131,8 @@ export async function mesheryctlJson<T = unknown>(args: string[]): Promise<T> {
 /** Execute mesheryctl and return raw stdout (for YAML/JSON content retrieve). */
 export async function mesheryctlExec(args: string[]): Promise<string> {
   const result = await mesheryctlRaw(args);
+  // Partial stdout is data, not an error message, so never report or classify it.
+  if (result.interrupted) throw new AxiError(result.interrupted, 'UNKNOWN');
   if (result.exitCode !== 0)
     throw mapMesheryctlError(result.stderr || result.stdout, result.exitCode);
   // mesheryctl v1.0.88 reports a missing model on stderr but exits successfully.
