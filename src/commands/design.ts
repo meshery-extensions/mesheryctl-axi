@@ -3,6 +3,7 @@ import {
   getFlag,
   getSinglePositional,
   hasFlag,
+  hasHelpFlag,
   rejectPositionals,
   rejectUnknownFlags,
 } from '../args.js';
@@ -758,7 +759,7 @@ async function evaluateDesign(args: string[]): Promise<string> {
 /** Entry point for `mesheryctl-axi design`: checks flags, then dispatches to the subcommand. */
 export async function designCommand(args: string[]): Promise<string> {
   const sub = args[0];
-  if (sub === '--help' || sub === '-h' || sub === undefined) {
+  if (sub === undefined || hasHelpFlag(args)) {
     return DESIGN_HELP;
   }
   switch (sub) {
