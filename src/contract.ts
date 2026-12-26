@@ -4,6 +4,7 @@ import { designImportArgv, designViewArgv } from './commands/design.js';
 import { modelImportArgv } from './commands/model-import.js';
 import { modelViewArgv } from './commands/model.js';
 import { signupResendArgv, signupStartArgv, signupVerifyArgv } from './commands/signup.js';
+import { workspaceViewArgv } from './commands/workspace.js';
 
 /**
  * One wrapper-to-`mesheryctl` call the contract suite checks against a real
@@ -97,6 +98,12 @@ export const MESHERYCTL_CONTRACT_CASES: MesheryctlContractCase[] = [
   viewCase('model content', ['model', 'view'], modelViewArgv('<name>', 'yaml')),
   viewCase('component view', ['component', 'view'], componentViewArgv('<name>', 'json')),
   viewCase('connection view', ['connection', 'view'], connectionViewArgv('<id>', 'json')),
+  {
+    axi: 'workspace view',
+    path: ['workspace', 'view'],
+    flags: ['--orgId', '--output-format'],
+    argv: workspaceViewArgv('<id>', '<org-id>', 'json'),
+  },
   // Non-interactive `system signup` subcommands landed after v1.0.88 (meshery/meshery#25092);
   // keep them gated until `v1.0.89` is released so PR contract runs against v1.0.88 pass.
   {
