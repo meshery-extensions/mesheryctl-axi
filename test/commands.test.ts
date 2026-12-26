@@ -281,6 +281,24 @@ describe('connection list via Server API', () => {
     await expect(connectionCommand(['list', '--nope'])).rejects.toBeInstanceOf(AxiError);
   });
 
+  it.each(['missing-conn', '11111111-1111-4111-8111-111111111111'])(
+    'view reports NOT_FOUND for missing connection %s',
+    async (ref) => {
+      const diagnostic = `No connection(s) found for the given name or ID: ${ref}`;
+      setMesheryctlRunner(async () => ok(`${diagnostic}\n`));
+      await expect(connectionCommand(['view', ref])).rejects.toMatchObject({
+        message: diagnostic,
+        code: 'NOT_FOUND',
+        suggestions: ['mesheryctl-axi connection list'],
+      });
+    },
+  );
+
+  it('view keeps UNKNOWN for other non-JSON output', async () => {
+    setMesheryctlRunner(async () => ok('something unexpected\n'));
+    await expect(connectionCommand(['view', 'c1'])).rejects.toMatchObject({ code: 'UNKNOWN' });
+  });
+
   it('view uses mesheryctl connection view --output-format json (not exp)', async () => {
     setMesheryctlRunner(async (_bin, args) => {
       expect(args).toEqual(['connection', 'view', 'c1', '--output-format', 'json']);

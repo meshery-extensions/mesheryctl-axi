@@ -131,6 +131,13 @@ export async function mesheryctlExec(args: string[]): Promise<string> {
     if (diagnostic) throw new AxiError(diagnostic, 'NOT_FOUND');
     throw new AxiError('Unexpected empty mesheryctl model output', 'UNKNOWN');
   }
+  // mesheryctl v1.0.88 reports a missing connection on stdout and exits successfully.
+  if (args[0] === 'connection' && args[1] === 'view') {
+    const diagnostic = result.stdout.trim();
+    if (diagnostic.startsWith('No connection(s) found for the given name or ID:')) {
+      throw new AxiError(diagnostic, 'NOT_FOUND', ['mesheryctl-axi connection list']);
+    }
+  }
   return result.stdout;
 }
 
