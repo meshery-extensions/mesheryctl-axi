@@ -1,5 +1,5 @@
 export type SuggestionContext = {
-  domain: 'home' | 'connection' | 'system' | 'design' | 'model' | 'component';
+  domain: 'home' | 'connection' | 'system' | 'design' | 'model' | 'component' | 'workspace';
   action: string;
   isEmpty?: boolean;
   nextPage?: number;
@@ -8,6 +8,8 @@ export type SuggestionContext = {
   name?: string;
   /** Kubernetes context the command targeted, kept in follow-up commands. */
   context?: string;
+  /** Organization the command targeted, kept in follow-up workspace commands. */
+  orgId?: string;
   /** Sign-up ID returned by `system signup start` for follow-up commands. */
   signupId?: string;
   /** Server-requested delay in seconds for provisioning or rate-limited retries. */
@@ -44,6 +46,12 @@ export function getSuggestions(ctx: SuggestionContext): string[] {
       if (action === 'list') hints.push('mesheryctl-axi connection view <id>');
       else hints.push('mesheryctl-axi connection list');
       break;
+    case 'workspace': {
+      const org = ` --orgId ${ctx.orgId === undefined ? '<org-id>' : suggestionValue(ctx.orgId)}`;
+      if (action === 'list') hints.push(`mesheryctl-axi workspace view <id>${org}`);
+      else hints.push(`mesheryctl-axi workspace list${org}`);
+      break;
+    }
     case 'system': {
       const idFlag = ctx.signupId ? ` --signup-id ${suggestionValue(ctx.signupId)}` : '';
       const waitPrefix =
