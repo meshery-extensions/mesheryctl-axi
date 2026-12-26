@@ -110,7 +110,12 @@ export function mapMesheryctlError(
   exitCode: number,
   options?: MapMesheryctlErrorOptions,
 ): AxiError {
-  const text = stderr.trim();
+  // mesheryctl prints deprecation warnings to stderr ahead of the actual error.
+  const text = stderr
+    .split(/\r?\n/)
+    .filter((line) => !line.startsWith('DEPRECATION:'))
+    .join('\n')
+    .trim();
   const first = text.split('\n')[0] ?? '';
 
   if (/unknown flag|unknown command|unknown shorthand/i.test(text)) {

@@ -962,6 +962,27 @@ describe('MESHERYCTL_INCOMPATIBLE', () => {
   });
 });
 
+describe('mapMesheryctlError deprecation warnings', () => {
+  const warning =
+    'DEPRECATION: provider "None" in ~/.meshery/config.yaml is the legacy alias for "Local"';
+
+  it('reports the error that follows a deprecation warning', () => {
+    const error =
+      'Error: No component(s) found with the name or id: missing-comp | Short Description: Item Not Found';
+    expect(mapMesheryctlError(`${warning}\n${error}\n`, 1)).toMatchObject({
+      message: error,
+      code: 'NOT_FOUND',
+    });
+  });
+
+  it('falls back to the exit code when there is only a warning', () => {
+    expect(mapMesheryctlError(`${warning}\n`, 1)).toMatchObject({
+      message: 'mesheryctl exited with code 1',
+      code: 'UNKNOWN',
+    });
+  });
+});
+
 describe('mapMesheryctlError authentication classification', () => {
   it.each([
     ['ErrUnauthenticated', 'Error: Unauthenticated User\nAccess to this resource is unauthorized.'],
