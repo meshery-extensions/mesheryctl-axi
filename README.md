@@ -287,6 +287,7 @@ make dev ARGS="model content <name> --format json"
 | List / view / system metadata | [TOON](https://toonformat.dev/)                                  |
 | Design / model **content**    | Raw YAML or JSON only; no `help[]` suffix                        |
 | Unknown flags                 | Non-zero exit + structured [TOON](https://toonformat.dev/) error |
+| mesheryctl errors             | Real error reported; `DEPRECATION:` warning lines are skipped    |
 | Empty results                 | Definitive empty states (e.g. `connections: 0`)                  |
 | Reporting success             | Includes contextual `help[]` suggestions                         |
 | Interactivity                 | Always non-interactive (no TTY prompts)                          |
