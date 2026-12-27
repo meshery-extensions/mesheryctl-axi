@@ -16,7 +16,7 @@ export type SuggestionContext = {
   name?: string;
   /** Kubernetes context the command targeted, kept in follow-up commands. */
   context?: string;
-  /** Organization the command targeted, kept in follow-up workspace commands. */
+  /** Organization the command targeted, or the only one listed, for follow-up workspace commands. */
   orgId?: string;
   /** Sign-up ID returned by `system signup start` for follow-up commands. */
   signupId?: string;
