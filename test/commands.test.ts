@@ -510,6 +510,20 @@ describe('list commands use Server API (no --output-format spawn)', () => {
     expect(out).toContain('help[');
   });
 
+  it('model list rejects --count with a value', async () => {
+    let requests = 0;
+    setServerFetcher(async () => {
+      requests++;
+      return jsonResponse({ models: [], total_count: 0 });
+    });
+    for (const flag of ['--count=true', '--count=false', '--count=']) {
+      await expect(modelCommand(['list', flag])).rejects.toMatchObject({
+        code: 'VALIDATION_ERROR',
+      });
+    }
+    expect(requests).toBe(0);
+  });
+
   it('model list --count fails when the server reports no total', async () => {
     setServerAuth(fakeAuth);
     setServerFetcher(async () => jsonResponse({ models: [] }));

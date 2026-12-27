@@ -98,6 +98,16 @@ function normalizeModel(item: Record<string, unknown>): Record<string, unknown> 
 async function listModels(args: string[]): Promise<string> {
   const schema = selectFields(args, listSchema, viewSchema, 'model list');
   const q = listQueryFromFlags(args);
+  // --count is a bare flag. --count=true passes flag validation, but hasFlag does
+  // not see it, so the full list would be printed without a word.
+  const countValue = args.find((arg) => arg.startsWith('--count='));
+  if (countValue) {
+    throw new AxiError(
+      `${countValue} is invalid; --count does not take a value`,
+      'VALIDATION_ERROR',
+      ['mesheryctl-axi model list --count'],
+    );
+  }
   if (hasFlag(args, '--count')) {
     return countModels();
   }
