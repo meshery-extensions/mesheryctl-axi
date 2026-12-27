@@ -131,10 +131,13 @@ npx -y mesheryctl-axi connection list --full
 npx -y mesheryctl-axi design list
 npx -y mesheryctl-axi model list
 npx -y mesheryctl-axi component list
+npx -y mesheryctl-axi organization list
 npx -y mesheryctl-axi workspace list --orgId <org-id>
 ```
 
-`workspace` commands need `--orgId` (mesheryctl requires it). `workspace view`
+`workspace` commands need `--orgId` (mesheryctl requires it); `organization list`
+returns the IDs, and when you belong to one organization its `help[]` already
+names the `workspace list --orgId <id>` command. `workspace view`
 takes an id or an exact name; a name is resolved through the Server API instead
 of mesheryctl's interactive picker, and an ambiguous name returns one `view`
 command per match.
@@ -307,6 +310,7 @@ mesheryctl-axi system status|context|signup
 mesheryctl-axi design list|view|content|import|evaluate|deploy|undeploy
 mesheryctl-axi model list|view|content
 mesheryctl-axi component list|view
+mesheryctl-axi organization list
 mesheryctl-axi workspace list|view
 ```
 

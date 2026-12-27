@@ -1,5 +1,13 @@
 export type SuggestionContext = {
-  domain: 'home' | 'connection' | 'system' | 'design' | 'model' | 'component' | 'workspace';
+  domain:
+    | 'home'
+    | 'connection'
+    | 'system'
+    | 'design'
+    | 'model'
+    | 'component'
+    | 'workspace'
+    | 'organization';
   action: string;
   isEmpty?: boolean;
   nextPage?: number;
@@ -50,6 +58,11 @@ export function getSuggestions(ctx: SuggestionContext): string[] {
       const org = ` --orgId ${ctx.orgId === undefined ? '<org-id>' : suggestionValue(ctx.orgId)}`;
       if (action === 'list') hints.push(`mesheryctl-axi workspace view <id>${org}`);
       else hints.push(`mesheryctl-axi workspace list${org}`);
+      break;
+    }
+    case 'organization': {
+      const org = ctx.orgId === undefined ? '<id>' : suggestionValue(ctx.orgId);
+      if (!isEmpty) hints.push(`mesheryctl-axi workspace list --orgId ${org}`);
       break;
     }
     case 'system': {
