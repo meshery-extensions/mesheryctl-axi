@@ -496,6 +496,26 @@ describe('list commands use Server API (no --output-format spawn)', () => {
     expect(out).toContain('models: 0');
   });
 
+  it('model list --count prints only the total', async () => {
+    setServerAuth(fakeAuth);
+    setServerFetcher(async (url) => {
+      const query = new URL(url).searchParams;
+      expect([query.get('page'), query.get('pagesize')]).toEqual(['0', '1']);
+      return jsonResponse({ models: [{ name: 'kubernetes' }], total_count: 312 });
+    });
+    const out = await modelCommand(['list', '--count']);
+    expect(out).toContain('total: 312');
+    expect(out).not.toContain('kubernetes');
+    expect(out).not.toContain('models[');
+    expect(out).toContain('help[');
+  });
+
+  it('model list --count fails when the server reports no total', async () => {
+    setServerAuth(fakeAuth);
+    setServerFetcher(async () => jsonResponse({ models: [] }));
+    await expect(modelCommand(['list', '--count'])).rejects.toMatchObject({ code: 'UNKNOWN' });
+  });
+
   it('model list reports the installed release version instead of the definition schema version', async () => {
     setServerAuth(fakeAuth);
     setServerFetcher(async () =>

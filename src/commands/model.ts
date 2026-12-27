@@ -1,6 +1,7 @@
 import {
   getFlag,
   getSinglePositional,
+  hasFlag,
   hasHelpFlag,
   rejectPositionals,
   rejectUnknownFlags,
@@ -13,6 +14,7 @@ import { listQueryFromFlags, listTotal, nextPage, serverGetJson } from '../serve
 import { getSuggestions } from '../suggestions.js';
 import {
   emptyState,
+  encodeTotal,
   field,
   renderDetail,
   renderHelp,
@@ -38,6 +40,7 @@ flags{view}:
 flags{content}:
   --format yaml|json (default json)
 notes:
+  list --count prints only the total number of models
   content returns schema-faithful YAML/JSON — never TOON
 examples:
   mesheryctl-axi model list
@@ -95,6 +98,9 @@ function normalizeModel(item: Record<string, unknown>): Record<string, unknown> 
 async function listModels(args: string[]): Promise<string> {
   const schema = selectFields(args, listSchema, viewSchema, 'model list');
   const q = listQueryFromFlags(args);
+  if (hasFlag(args, '--count')) {
+    return countModels();
+  }
   const payload = await serverGetJson<Record<string, unknown>>({
     path: API.models,
     query: { page: q.page, pagesize: q.pagesize },
@@ -117,6 +123,22 @@ async function listModels(args: string[]): Promise<string> {
         nextPageFlags: q.pagesize === 10 ? [] : ['--pagesize', String(q.pagesize)],
       }),
     ),
+  ]);
+}
+
+/** Only the total, so an agent does not pay for a page of rows it did not ask for. */
+async function countModels(): Promise<string> {
+  const payload = await serverGetJson<Record<string, unknown>>({
+    path: API.models,
+    query: { page: 0, pagesize: 1 },
+  });
+  const total = listTotal(payload);
+  if (total === undefined) {
+    throw new AxiError('Meshery Server did not report the number of models', 'UNKNOWN');
+  }
+  return renderOutput([
+    encodeTotal(total),
+    renderHelp(getSuggestions({ domain: 'model', action: 'list', isEmpty: total === 0 })),
   ]);
 }
 

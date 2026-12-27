@@ -121,6 +121,11 @@ export function renderListCounts(count: number, total?: number): string {
   return encode({ count, ...(total === undefined ? {} : { total }) });
 }
 
+/** Render only the total size of a collection. */
+export function encodeTotal(total: number): string {
+  return encode({ total });
+}
+
 /** Render a deterministic status aggregate. */
 export function renderStatusSummary(summary: Record<string, number>): string {
   const sorted = Object.fromEntries(Object.entries(summary).sort(([a], [b]) => a.localeCompare(b)));
