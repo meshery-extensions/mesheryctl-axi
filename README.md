@@ -130,6 +130,7 @@ npx -y mesheryctl-axi connection list --fields id,name
 npx -y mesheryctl-axi connection list --full
 npx -y mesheryctl-axi design list
 npx -y mesheryctl-axi model list
+npx -y mesheryctl-axi model list --count
 npx -y mesheryctl-axi component list
 npx -y mesheryctl-axi workspace list --orgId <org-id>
 ```
