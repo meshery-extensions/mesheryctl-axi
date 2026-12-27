@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { organizationCommand } from '../src/commands/organization.js';
 import type { ResolvedMesheryAuth } from '../src/config.js';
 import { setMesheryctlRunner } from '../src/mesheryctl.js';
-import { API } from '../src/paths.js';
 import { setServerAuth, setServerFetcher } from '../src/server.js';
 
 const ORG_ID = 'd475eb6c-e26c-4eb6-b110-22653de9b2fd';
@@ -73,7 +72,8 @@ describe('organization list via Server API', () => {
     const out = await organizationCommand(['list', '--page', '2', '--pagesize', '2']);
 
     const url = new URL(calledUrl);
-    expect(url.pathname).toBe(`/${API.organizations}`);
+    // The literal path mesheryctl organization list calls, not the shared constant.
+    expect(url.pathname).toBe('/api/identity/orgs');
     expect(url.searchParams.get('page')).toBe('1');
     expect(url.searchParams.get('pagesize')).toBe('2');
     expect(out).toContain('count: 2');
@@ -128,6 +128,73 @@ describe('organization list via Server API', () => {
     expect(out).toContain('organizations: 0');
     expect(out).toMatch(/help\[\d+\]:/);
     expect(out).not.toContain('workspace list');
+  });
+
+  it('treats an empty page with a positive total as past the end, not as no organizations', async () => {
+    setServerAuth(fakeAuth);
+    setServerFetcher(async () =>
+      jsonResponse({ page: 1, pageSize: 10, totalCount: 1, organizations: [] }),
+    );
+
+    const out = await organizationCommand(['list', '--page', '2']);
+    expect(out).toContain('count: 0');
+    expect(out).toContain('total: 1');
+    expect(out).toContain('organizations: 0');
+    expect(out).toContain('No organizations on this page - 1 in total');
+    expect(out).toMatch(/help\[2\]:\n.*\n {2}mesheryctl-axi organization list$/);
+    expect(out).not.toContain('No organization resources found');
+    expect(out).not.toContain('workspace list');
+  });
+
+  it('keeps --pagesize in the first-page hint', async () => {
+    setServerAuth(fakeAuth);
+    setServerFetcher(async () =>
+      jsonResponse({ page: 4, pageSize: 2, totalCount: 3, organizations: [] }),
+    );
+
+    const out = await organizationCommand(['list', '--page', '5', '--pagesize', '2']);
+    expect(out).toMatch(/ {2}mesheryctl-axi organization list --pagesize 2$/);
+  });
+
+  it.each([
+    ['no organizations field and no total', {}],
+    ['no organizations field with a positive total', { totalCount: 3 }],
+    ['a non-array organizations field', { totalCount: 3, organizations: { id: ORG_ID } }],
+    ['a null body', null],
+  ])('reports %s as an error, not an empty list', async (_label, body) => {
+    setServerAuth(fakeAuth);
+    setServerFetcher(async () => jsonResponse(body));
+
+    await expect(organizationCommand(['list'])).rejects.toMatchObject({
+      code: 'UNKNOWN',
+      message: 'Meshery Server returned no organizations list',
+    });
+  });
+
+  it.each([
+    ['omitted', { page: 0, pageSize: 10, totalCount: 0 }],
+    ['null', { page: 0, pageSize: 10, totalCount: 0, organizations: null }],
+  ])(
+    'treats an %s organizations field with a total of 0 as definitively empty',
+    async (_l, body) => {
+      setServerAuth(fakeAuth);
+      setServerFetcher(async () => jsonResponse(body));
+
+      const out = await organizationCommand(['list']);
+      expect(out).toContain('organizations: 0');
+      expect(out).toContain('No organization resources found');
+    },
+  );
+
+  it('does not crash on a non-object row', async () => {
+    setServerAuth(fakeAuth);
+    setServerFetcher(async () =>
+      jsonResponse({ totalCount: 2, organizations: [null, apiOrganization(0)] }),
+    );
+
+    const out = await organizationCommand(['list']);
+    expect(out).toContain('count: 2');
+    expect(out).toContain(`${ORG_ID},org-0`);
   });
 
   it('rejects unknown flags, positionals and subcommands before any request', async () => {

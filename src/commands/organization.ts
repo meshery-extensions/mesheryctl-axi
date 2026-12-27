@@ -1,6 +1,7 @@
 import { hasHelpFlag, rejectPositionals, rejectUnknownFlags } from '../args.js';
 import { AxiError } from '../errors.js';
 import { selectFields } from '../fields.js';
+import { asObject } from '../mesheryctl.js';
 import { API } from '../paths.js';
 import { listQueryFromFlags, listTotal, nextPage, serverGetJson } from '../server.js';
 import { getSuggestions } from '../suggestions.js';
@@ -53,17 +54,34 @@ async function listOrganizations(args: string[]): Promise<string> {
   // mesheryctl organization list has no --output-format; use the same Server API
   // path it calls (api/identity/orgs). Never scrape its table.
   const q = listQueryFromFlags(args);
-  const payload = await serverGetJson<Record<string, unknown>>({
-    path: API.organizations,
-    query: { page: q.page, pagesize: q.pagesize },
-  });
-  const items = (
-    Array.isArray(payload['organizations'])
-      ? (payload['organizations'] as Record<string, unknown>[])
-      : []
-  ).map(normalizeOrganization);
-  const isEmpty = items.length === 0;
+  // A JSON body that is not an object (null, a number) has no list to read.
+  const payload = asObject(
+    await serverGetJson<unknown>({
+      path: API.organizations,
+      query: { page: q.page, pagesize: q.pagesize },
+    }),
+  );
   const total = listTotal(payload);
+  const pageSizeFlags = q.pagesize === 10 ? [] : ['--pagesize', String(q.pagesize)];
+  const firstPage = ['mesheryctl-axi organization list', ...pageSizeFlags].join(' ');
+  const rows = payload['organizations'];
+  // Remote providers may omit an empty list (omitempty), so a missing array is
+  // only definitive when the server also reports a total of 0.
+  if (!Array.isArray(rows) && total !== 0) {
+    throw new AxiError('Meshery Server returned no organizations list', 'UNKNOWN', [firstPage]);
+  }
+  const items = (Array.isArray(rows) ? rows : []).map((row) =>
+    normalizeOrganization(asObject(row)),
+  );
+  const isEmpty = items.length === 0;
+  // An empty page with a positive total is past the end, not a missing collection.
+  if (isEmpty && total !== undefined && total > 0) {
+    return renderOutput([
+      renderListCounts(0, total),
+      emptyState('organizations'),
+      renderHelp([`No organizations on this page - ${total} in total`, firstPage]),
+    ]);
+  }
   // With a single organization the next step is unambiguous, so suggest its id.
   const onlyId = items.length === 1 && total === 1 ? String(items[0]['id'] ?? '') : '';
   return renderOutput([
@@ -76,7 +94,7 @@ async function listOrganizations(args: string[]): Promise<string> {
         isEmpty,
         orgId: onlyId || undefined,
         nextPage: nextPage(q.page, q.pagesize, items.length, total),
-        nextPageFlags: q.pagesize === 10 ? [] : ['--pagesize', String(q.pagesize)],
+        nextPageFlags: pageSizeFlags,
       }),
     ),
   ]);
