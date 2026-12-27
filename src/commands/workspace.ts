@@ -1,4 +1,10 @@
-import { getFlag, getSinglePositional, rejectPositionals, rejectUnknownFlags } from '../args.js';
+import {
+  getFlag,
+  getSinglePositional,
+  hasHelpFlag,
+  rejectPositionals,
+  rejectUnknownFlags,
+} from '../args.js';
 import { AxiError } from '../errors.js';
 import { selectFields } from '../fields.js';
 import { asObject, mesheryctlExec } from '../mesheryctl.js';
@@ -196,7 +202,7 @@ async function viewWorkspace(args: string[]): Promise<string> {
 
 export async function workspaceCommand(args: string[]): Promise<string> {
   const sub = args[0];
-  if (sub === '--help' || sub === '-h' || sub === undefined) {
+  if (sub === undefined || hasHelpFlag(args)) {
     return WORKSPACE_HELP;
   }
   switch (sub) {

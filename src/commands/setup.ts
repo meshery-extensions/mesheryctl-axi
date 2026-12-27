@@ -1,4 +1,5 @@
 import { AxiError, installSessionStartHooks } from 'axi-sdk-js';
+import { hasHelpFlag } from '../args.js';
 import { renderHelp, renderOutput } from '../toon.js';
 
 export const SETUP_HELP = `usage: mesheryctl-axi setup hooks
@@ -9,6 +10,7 @@ examples:
 `;
 
 export async function setupCommand(args: string[]): Promise<string> {
+  if (hasHelpFlag(args)) return SETUP_HELP;
   if (args.length !== 1 || args[0] !== 'hooks') {
     throw new AxiError('Unknown setup action', 'VALIDATION_ERROR', [
       'Run `mesheryctl-axi setup hooks`',

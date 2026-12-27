@@ -3,7 +3,9 @@ import { componentCommand } from '../src/commands/component.js';
 import { connectionCommand } from '../src/commands/connection.js';
 import { designCommand } from '../src/commands/design.js';
 import { modelCommand } from '../src/commands/model.js';
+import { setupCommand } from '../src/commands/setup.js';
 import { systemCommand } from '../src/commands/system.js';
+import { workspaceCommand } from '../src/commands/workspace.js';
 import { setMesheryctlRunner } from '../src/mesheryctl.js';
 import { setServerFetcher } from '../src/server.js';
 
@@ -34,6 +36,10 @@ describe('-h prints help without running the command', () => {
     ['component', componentCommand, ['view', 'demo', '-h']],
     ['system', systemCommand, ['status', '-h']],
     ['system', systemCommand, ['context', '-h']],
+    ['workspace', workspaceCommand, ['list', '-h']],
+    ['workspace', workspaceCommand, ['view', 'demo', '-h']],
+    ['setup', setupCommand, ['-h']],
+    ['setup', setupCommand, ['hooks', '-h']],
   ])('%s: %#', async (name, command, args) => {
     await expect(command(args)).resolves.toContain(`usage: mesheryctl-axi ${name}`);
     expect(fetcher).not.toHaveBeenCalled();
