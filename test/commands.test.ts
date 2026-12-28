@@ -631,6 +631,28 @@ describe('list commands use Server API (no --output-format spawn)', () => {
     expect(out).toContain('infisical-operator,v1.0.0');
   });
 
+  it('model view shows who registered the model, not the whole registrant record', async () => {
+    const registrant = {
+      id: 'f5995382-6fb7-9cff-002a-4a471cbd0c7e',
+      name: 'Artifact Hub',
+      type: 'registry',
+      kind: 'artifacthub',
+      status: 'registered',
+    };
+    setMesheryctlRunner(async () => ok(JSON.stringify({ name: 'karpenter', registrant })));
+    const out = await modelCommand(['view', 'karpenter']);
+    expect(out).toContain('registrant: Artifact Hub');
+    expect(out).not.toContain(registrant.id);
+  });
+
+  it.each([
+    [{ name: '', kind: 'artifacthub' }, 'registrant: artifacthub'],
+    ['Artifact Hub', 'registrant: Artifact Hub'],
+  ])('model view reads the registrant %j', async (registrant, expected) => {
+    setMesheryctlRunner(async () => ok(JSON.stringify({ name: 'karpenter', registrant })));
+    expect(await modelCommand(['view', 'karpenter'])).toContain(expected);
+  });
+
   it('model view reports the installed release version instead of the definition schema version', async () => {
     setMesheryctlRunner(async (_bin, args) => {
       expect(args).toEqual(['model', 'view', 'infisical-operator', '--output-format', 'json']);
