@@ -186,15 +186,31 @@ describe('organization list via Server API', () => {
     },
   );
 
-  it('does not crash on a non-object row', async () => {
+  it.each([
+    ['a null row', { totalCount: 1, organizations: [null] }],
+    ['an array row', { totalCount: 2, organizations: [[null], apiOrganization(0)] }],
+    ['a string row', { totalCount: 1, organizations: ['org-0'] }],
+  ])('reports %s as a malformed organization, not a blank one', async (_label, body) => {
     setServerAuth(fakeAuth);
-    setServerFetcher(async () =>
-      jsonResponse({ totalCount: 2, organizations: [null, apiOrganization(0)] }),
-    );
+    setServerFetcher(async () => jsonResponse(body));
 
-    const out = await organizationCommand(['list']);
-    expect(out).toContain('count: 2');
-    expect(out).toContain(`${ORG_ID},org-0`);
+    await expect(organizationCommand(['list'])).rejects.toMatchObject({
+      code: 'UNKNOWN',
+      message: 'Meshery Server returned a malformed organization',
+    });
+  });
+
+  it.each([
+    ['an array body', [{ totalCount: 0 }]],
+    ['a number body', 3],
+  ])('reports %s as an error, not an empty list', async (_label, body) => {
+    setServerAuth(fakeAuth);
+    setServerFetcher(async () => jsonResponse(body));
+
+    await expect(organizationCommand(['list'])).rejects.toMatchObject({
+      code: 'UNKNOWN',
+      message: 'Meshery Server returned no organizations list',
+    });
   });
 
   it('rejects unknown flags, positionals and subcommands before any request', async () => {

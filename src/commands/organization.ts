@@ -1,7 +1,6 @@
 import { hasHelpFlag, rejectPositionals, rejectUnknownFlags } from '../args.js';
 import { AxiError } from '../errors.js';
 import { selectFields } from '../fields.js';
-import { asObject } from '../mesheryctl.js';
 import { API } from '../paths.js';
 import { listQueryFromFlags, listTotal, nextPage, serverGetJson } from '../server.js';
 import { getSuggestions } from '../suggestions.js';
@@ -39,6 +38,10 @@ const fullSchema: FieldDef[] = [
   field('updated_at', 'updated'),
 ];
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
 function normalizeOrganization(item: Record<string, unknown>): Record<string, unknown> {
   return {
     id: item['id'] ?? item['ID'],
@@ -54,25 +57,29 @@ async function listOrganizations(args: string[]): Promise<string> {
   // mesheryctl organization list has no --output-format; use the same Server API
   // path it calls (api/identity/orgs). Never scrape its table.
   const q = listQueryFromFlags(args);
-  // A JSON body that is not an object (null, a number) has no list to read.
-  const payload = asObject(
-    await serverGetJson<unknown>({
-      path: API.organizations,
-      query: { page: q.page, pagesize: q.pagesize },
-    }),
-  );
-  const total = listTotal(payload);
+  const body = await serverGetJson<unknown>({
+    path: API.organizations,
+    query: { page: q.page, pagesize: q.pagesize },
+  });
   const pageSizeFlags = q.pagesize === 10 ? [] : ['--pagesize', String(q.pagesize)];
   const firstPage = ['mesheryctl-axi organization list', ...pageSizeFlags].join(' ');
-  const rows = payload['organizations'];
+  // Only a JSON object can carry a list; anything else (null, an array) is malformed.
+  if (!isRecord(body)) {
+    throw new AxiError('Meshery Server returned no organizations list', 'UNKNOWN', [firstPage]);
+  }
+  const total = listTotal(body);
+  const rows = body['organizations'];
   // Remote providers may omit an empty list (omitempty), so a missing array is
   // only definitive when the server also reports a total of 0.
   if (!Array.isArray(rows) && total !== 0) {
     throw new AxiError('Meshery Server returned no organizations list', 'UNKNOWN', [firstPage]);
   }
-  const items = (Array.isArray(rows) ? rows : []).map((row) =>
-    normalizeOrganization(asObject(row)),
-  );
+  const list: unknown[] = Array.isArray(rows) ? rows : [];
+  // A row that is not an object is malformed; counting it would report a blank organization.
+  if (!list.every(isRecord)) {
+    throw new AxiError('Meshery Server returned a malformed organization', 'UNKNOWN', [firstPage]);
+  }
+  const items = list.map(normalizeOrganization);
   const isEmpty = items.length === 0;
   // An empty page with a positive total is past the end, not a missing collection.
   if (isEmpty && total !== undefined && total > 0) {
