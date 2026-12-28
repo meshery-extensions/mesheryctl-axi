@@ -103,12 +103,16 @@ const AUTH_FAILURE_PATTERNS: readonly RegExp[] = [
 ];
 
 /**
- * True when mesheryctl's output reports an authentication failure. Double-quoted
- * spans are dropped first: mesheryctl quotes user-supplied names with %q, and a
+ * Drop double-quoted spans: mesheryctl quotes user-supplied names with %q, and a
  * design named "unauthorized-access" is not an authentication failure.
  */
+function withoutQuoted(text: string): string {
+  return text.replace(/"[^"\n]*"/g, '""');
+}
+
+/** True when mesheryctl's output reports an authentication failure. */
 function isAuthFailure(text: string): boolean {
-  const unquoted = text.replace(/"[^"\n]*"/g, '""');
+  const unquoted = withoutQuoted(text);
   return AUTH_FAILURE_PATTERNS.some((pattern) => pattern.test(unquoted));
 }
 
@@ -140,7 +144,7 @@ export function mapMesheryctlError(
       options?.incompatibleNotes,
     );
   }
-  if (AMBIGUOUS_NAME_PATTERN.test(text)) {
+  if (AMBIGUOUS_NAME_PATTERN.test(withoutQuoted(text))) {
     return new AmbiguousNameError('Several items match this name');
   }
   if (isAuthFailure(text)) {

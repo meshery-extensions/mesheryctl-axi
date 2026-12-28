@@ -65,12 +65,17 @@ function mockMesheryctl(byId: Record<string, unknown>, ambiguous = AMBIGUOUS): v
   });
 }
 
-function mockServer(key: string, items: unknown[]): void {
+/** Server list whose `search` matches a substring of the names, as Meshery's does. */
+function mockServer(key: string, all: { name?: string; displayName?: string }[]): void {
   setServerFetcher(async (raw) => {
     const url = new URL(raw);
     urls.push(url);
     const page = Number(url.searchParams.get('page'));
     const size = Number(url.searchParams.get('pagesize'));
+    const search = (url.searchParams.get('search') ?? '').toLowerCase();
+    const items = all.filter((item) =>
+      [item.name, item.displayName].some((name) => name?.toLowerCase().includes(search)),
+    );
     return new Response(
       JSON.stringify({
         totalCount: items.length,
@@ -155,10 +160,10 @@ describe('view and content with a name that matches several items', () => {
 
   it('lists at most 10 candidates when no name matches exactly', async () => {
     mockMesheryctl({});
-    mockServer(
-      'components',
-      Array.from({ length: 12 }, (_, i) => component(`id-${i}`, `Pod ${i}`, 'm')),
-    );
+    mockServer('components', [
+      component('id-service', 'Service', 'm'),
+      ...Array.from({ length: 12 }, (_, i) => component(`id-${i}`, `Pod ${i}`, 'm')),
+    ]);
 
     const error = await componentCommand(['view', 'Po']).catch((e: unknown) => e);
 
@@ -199,6 +204,15 @@ describe('view and content with a name that matches several items', () => {
       code: 'VALIDATION_ERROR',
       suggestions: ['Pass the ID instead of the name'],
     });
+  });
+
+  it('does not take a quoted name in an error for a selection prompt', async () => {
+    const name = 'Use the arrow keys to navigate';
+    mockMesheryctl({}, { stdout: '', stderr: `Error: design "${name}" not found`, exitCode: 1 });
+    mockServer('patterns', []);
+
+    await expect(designCommand(['view', name])).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(urls).toHaveLength(0);
   });
 
   it('does not search when mesheryctl resolves the name or fails for another reason', async () => {
