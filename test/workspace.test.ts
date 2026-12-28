@@ -88,6 +88,20 @@ describe('workspace list via Server API', () => {
     expect(out).toContain(`mesheryctl-axi workspace list --page 3 --orgId ${ORG} --pagesize 2`);
   });
 
+  it('names the last page and keeps --orgId when the page is past the end', async () => {
+    setServerAuth(fakeAuth);
+    setServerFetcher(async () =>
+      jsonResponse({ page: 8, pageSize: 2, totalCount: 5, workspaces: [] }),
+    );
+
+    const out = await workspaceCommand(['list', '--orgId', ORG, '--page', '9', '--pagesize', '2']);
+
+    expect(out).toContain('total: 5');
+    expect(out).toContain('This page is empty - the last page is 3');
+    expect(out).toContain(`mesheryctl-axi workspace list --page 3 --orgId ${ORG} --pagesize 2`);
+    expect(out).not.toContain('create one');
+  });
+
   it('shows orgId and timestamps only with --full', async () => {
     setServerAuth(fakeAuth);
     setServerFetcher(async () => jsonResponse({ totalCount: 1, workspaces: [apiWorkspace(0)] }));

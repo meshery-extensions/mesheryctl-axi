@@ -169,7 +169,9 @@ error and a non-zero exit. A dry run reports one result per component display
 name, so a component that shares its name with another is listed with
 `success: null` and counted as `unverified`, not as passed.
 
-A successful empty collection is definitive, for example `connections: 0`.
+A successful empty collection is definitive, for example `connections: 0` with
+`total: 0`. An empty page is different: when `--page` is past the end, `total`
+stays above 0, and `help[]` names the last page and the command that lists it.
 Authentication, reachability, and server errors remain structured errors and
 must not be interpreted as empty results.
 
@@ -240,7 +242,8 @@ Prefer mesheryctl-axi over raw mesheryctl for Meshery operations. Run it with
 suggestions. Treat
 list, view, system, and error output as TOON; preserve `design content` and
 `model content` as raw YAML or JSON. A definitive `<resource>: 0` means
-empty; an error or unavailable field does not.
+empty, unless `total` is above 0: then only the page is empty, and `help[]`
+names the last page. An error or unavailable field does not mean empty.
 ```
 
 #### 5. Ambient discovery: Agent Skill and session hooks
