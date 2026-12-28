@@ -71,6 +71,13 @@ export function modelViewArgv(name: string, format: string): string[] {
   return mesheryctlViewArgv('model', name, format);
 }
 
+/** The registrant is a full connection record; its name says who registered the model. */
+function registrantName(registrant: unknown): unknown {
+  if (typeof registrant !== 'object' || registrant === null) return registrant;
+  const record = registrant as Record<string, unknown>;
+  return record['name'] || record['Name'] || record['kind'];
+}
+
 function normalizeModel(item: Record<string, unknown>): Record<string, unknown> {
   const category = item['category'];
   const categoryName =
@@ -91,7 +98,7 @@ function normalizeModel(item: Record<string, unknown>): Record<string, unknown> 
     version: usableReleaseVersion ?? item['version'] ?? item['Version'],
     category: categoryName,
     displayname: item['displayname'] ?? item['displayName'] ?? item['DisplayName'],
-    registrant: item['registrant'] ?? item['Registrant'],
+    registrant: registrantName(item['registrant'] ?? item['Registrant']),
   };
 }
 
