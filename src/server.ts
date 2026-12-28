@@ -77,6 +77,12 @@ export function nextPage(
   return hasMore ? page + 2 : undefined;
 }
 
+/** The last page that has items, when a page past it was requested. */
+export function lastPage(pageSize: number, itemCount: number, total?: number): number | undefined {
+  if (itemCount > 0 || total === undefined || total === 0) return undefined;
+  return Math.ceil(total / pageSize);
+}
+
 /** True when the host resolves to this machine: localhost, 127.0.0.0/8, or ::1. */
 export function isLoopbackHost(hostname: string): boolean {
   // URL.hostname keeps IPv6 brackets, e.g. "[::1]".

@@ -2,6 +2,8 @@ export type SuggestionContext = {
   domain: 'home' | 'connection' | 'system' | 'design' | 'model' | 'component' | 'workspace';
   action: string;
   isEmpty?: boolean;
+  /** Last page that has items, set when a list was asked for a page past it. */
+  lastPage?: number;
   nextPage?: number;
   nextPageFlags?: readonly string[];
   /** Concrete resource name or ID to put in suggestions instead of <name>. */
@@ -23,7 +25,7 @@ export function suggestionValue(value: string): string {
 
 /** Contextual next-step suggestions for help[] on success. */
 export function getSuggestions(ctx: SuggestionContext): string[] {
-  const { domain, action, isEmpty, nextPage, nextPageFlags = [] } = ctx;
+  const { domain, action, isEmpty, lastPage, nextPage, nextPageFlags = [] } = ctx;
   const name = ctx.name === undefined ? '<name>' : suggestionValue(ctx.name);
   const context = ctx.context === undefined ? '' : ` --context ${suggestionValue(ctx.context)}`;
   const hints: string[] = [];
@@ -37,7 +39,9 @@ export function getSuggestions(ctx: SuggestionContext): string[] {
     ];
   }
 
-  if (isEmpty) {
+  if (lastPage !== undefined) {
+    hints.push(`This page is empty - the last page is ${lastPage}`);
+  } else if (isEmpty) {
     hints.push(`No ${domain} resources found - create one with mesheryctl or Meshery UI`);
   }
 
@@ -118,9 +122,10 @@ export function getSuggestions(ctx: SuggestionContext): string[] {
       break;
   }
 
-  if (nextPage !== undefined) {
+  const suggestedPage = nextPage ?? lastPage;
+  if (suggestedPage !== undefined) {
     const suffix = nextPageFlags.length > 0 ? ` ${nextPageFlags.join(' ')}` : '';
-    hints.push(`mesheryctl-axi ${domain} list --page ${nextPage}${suffix}`);
+    hints.push(`mesheryctl-axi ${domain} list --page ${suggestedPage}${suffix}`);
   }
 
   return hints;

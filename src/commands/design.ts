@@ -13,6 +13,7 @@ import { asObject, mesheryctlJson, mesheryctlRaw, mesheryctlViewArgv } from '../
 import { API } from '../paths.js';
 import { viewResolvingName, type NameLookup } from '../resolve.js';
 import {
+  lastPage,
   listQueryFromFlags,
   listTotal,
   nextPage,
@@ -203,6 +204,7 @@ async function listDesigns(args: string[]): Promise<string> {
         domain: 'design',
         action: 'list',
         isEmpty,
+        lastPage: lastPage(q.pagesize, items.length, total),
         nextPage: nextPage(q.page, q.pagesize, items.length, total),
         nextPageFlags: q.pagesize === 10 ? [] : ['--pagesize', String(q.pagesize)],
       }),
