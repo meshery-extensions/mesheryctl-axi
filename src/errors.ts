@@ -41,6 +41,13 @@ export class AxiRateLimitError extends AxiResultsError {
   }
 }
 
+/** mesheryctl found several items for a name and wanted the user to pick one. */
+export class AmbiguousNameError extends AxiError {
+  constructor(message: string) {
+    super(message, 'VALIDATION_ERROR', ['Pass the ID instead of the name']);
+  }
+}
+
 /** Minimum mesheryctl release this wrapper targets for view -o json paths. */
 export const REQUIRED_MESHERYCTL_HINT = 'v1.0.69+';
 
@@ -105,6 +112,13 @@ function isAuthFailure(text: string): boolean {
   return AUTH_FAILURE_PATTERNS.some((pattern) => pattern.test(unquoted));
 }
 
+/**
+ * How mesheryctl reports a name that needs an interactive choice: an
+ * ErrAmbiguousSelection for models, components and connections, and the
+ * selection prompt itself for designs.
+ */
+const AMBIGUOUS_NAME_PATTERN = /requires an interactive selection|Use the arrow keys to navigate/;
+
 export function mapMesheryctlError(
   stderr: string,
   exitCode: number,
@@ -125,6 +139,9 @@ export function mapMesheryctlError(
       requiredVersion,
       options?.incompatibleNotes,
     );
+  }
+  if (AMBIGUOUS_NAME_PATTERN.test(text)) {
+    return new AmbiguousNameError('Several items match this name');
   }
   if (isAuthFailure(text)) {
     return new AxiError(first || 'Meshery authentication required', 'AUTH_REQUIRED', [

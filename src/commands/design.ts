@@ -11,6 +11,7 @@ import { AxiError, AxiPartialFailureError, mapMesheryctlError } from '../errors.
 import { selectFields, selectViewFields } from '../fields.js';
 import { asObject, mesheryctlJson, mesheryctlRaw, mesheryctlViewArgv } from '../mesheryctl.js';
 import { API } from '../paths.js';
+import { viewResolvingName, type NameLookup } from '../resolve.js';
 import {
   listQueryFromFlags,
   listTotal,
@@ -168,6 +169,20 @@ function designsFromPayload(payload: Record<string, unknown>): Record<string, un
       : [];
 }
 
+function designLookup(command: string): NameLookup {
+  return {
+    resource: 'design',
+    command,
+    path: API.designs,
+    key: 'patterns',
+    names: (item) => [normalizeDesign(item)['name']],
+    describe: (item) => {
+      const { name, updated_at } = normalizeDesign(item);
+      return `${name}, updated ${updated_at}`;
+    },
+  };
+}
+
 /** `design list`: one page of designs from Meshery Server, rendered as TOON. */
 async function listDesigns(args: string[]): Promise<string> {
   const schema = selectFields(args, listSchema, viewSchema, 'design list');
@@ -205,7 +220,9 @@ async function viewDesign(args: string[]): Promise<string> {
       'VALIDATION_ERROR',
     );
   }
-  const payload = await mesheryctlJson(designViewArgv(name, 'json'));
+  const payload = await viewResolvingName(name, designLookup('design view'), (ref) =>
+    mesheryctlJson(designViewArgv(ref, 'json')),
+  );
   return renderOutput([
     renderDetail('design', normalizeDesign(asObject(payload)), schema),
     renderHelp(getSuggestions({ domain: 'design', action: 'view' })),
@@ -228,7 +245,9 @@ async function contentDesign(args: string[]): Promise<string> {
     throw new AxiError(`--format must be yaml or json (got ${format})`, 'VALIDATION_ERROR');
   }
   // mesheryctl formats the outer record; patternFile contains the stored design.
-  const payload = await mesheryctlJson(designViewArgv(name, 'json'));
+  const payload = await viewResolvingName(name, designLookup('design content'), (ref) =>
+    mesheryctlJson(designViewArgv(ref, 'json')),
+  );
   const design = toResolvedDesign(name, asRecord(payload));
   const document = parseDesign(design);
   if (format === 'json') return `${JSON.stringify(document, null, 2)}\n`;

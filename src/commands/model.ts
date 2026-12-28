@@ -10,6 +10,7 @@ import { AxiError } from '../errors.js';
 import { selectFields, selectViewFields } from '../fields.js';
 import { asObject, mesheryctlExec, mesheryctlJson, mesheryctlViewArgv } from '../mesheryctl.js';
 import { API } from '../paths.js';
+import { viewResolvingName, type NameLookup } from '../resolve.js';
 import { listQueryFromFlags, listTotal, nextPage, serverGetJson } from '../server.js';
 import { getSuggestions } from '../suggestions.js';
 import {
@@ -44,8 +45,8 @@ notes:
   content returns schema-faithful YAML/JSON — never TOON
 examples:
   mesheryctl-axi model list
-  mesheryctl-axi model view <name>
-  mesheryctl-axi model content <name> --format json
+  mesheryctl-axi model view <name|id>
+  mesheryctl-axi model content <name|id> --format json
 `;
 
 const listSchema: FieldDef[] = [
@@ -92,6 +93,23 @@ function normalizeModel(item: Record<string, unknown>): Record<string, unknown> 
     category: categoryName,
     displayname: item['displayname'] ?? item['displayName'] ?? item['DisplayName'],
     registrant: item['registrant'] ?? item['Registrant'],
+  };
+}
+
+function modelLookup(command: string): NameLookup {
+  return {
+    resource: 'model',
+    command,
+    path: API.models,
+    key: 'models',
+    names: (item) => {
+      const { name, displayname } = normalizeModel(item);
+      return [name, displayname];
+    },
+    describe: (item) => {
+      const { name, version } = normalizeModel(item);
+      return `${name} ${version}`;
+    },
   };
 }
 
@@ -161,7 +179,9 @@ async function viewModel(args: string[]): Promise<string> {
       'VALIDATION_ERROR',
     );
   }
-  const payload = await mesheryctlJson(modelViewArgv(name, 'json'));
+  const payload = await viewResolvingName(name, modelLookup('model view'), (ref) =>
+    mesheryctlJson(modelViewArgv(ref, 'json')),
+  );
   return renderOutput([
     renderDetail('model', normalizeModel(asObject(payload)), schema),
     renderHelp(getSuggestions({ domain: 'model', action: 'view' })),
@@ -180,7 +200,9 @@ async function contentModel(args: string[]): Promise<string> {
   if (format !== 'yaml' && format !== 'json') {
     throw new AxiError(`--format must be yaml or json (got ${format})`, 'VALIDATION_ERROR');
   }
-  const raw = await mesheryctlExec(['model', 'view', name, '--output-format', format]);
+  const raw = await viewResolvingName(name, modelLookup('model content'), (ref) =>
+    mesheryctlExec(modelViewArgv(ref, format)),
+  );
   return raw.endsWith('\n') ? raw : `${raw}\n`;
 }
 
