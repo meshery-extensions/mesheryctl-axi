@@ -1,4 +1,4 @@
-import { parse as parseYaml } from 'yaml';
+import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import {
   getFlag,
   getSinglePositional,
@@ -251,7 +251,25 @@ async function contentDesign(args: string[]): Promise<string> {
   const design = toResolvedDesign(name, asRecord(payload));
   const document = parseDesign(design);
   if (format === 'json') return `${JSON.stringify(document, null, 2)}\n`;
+  // Meshery stores many designs as JSON text. Stored YAML is returned unchanged.
+  if (isJson(design.patternFile)) {
+    return stringifyYaml(document, {
+      aliasDuplicateObjects: false,
+      // Quote strings such as "on" that YAML 1.1 readers would take for booleans.
+      compat: 'yaml-1.1',
+      lineWidth: 0,
+    });
+  }
   return design.patternFile.endsWith('\n') ? design.patternFile : `${design.patternFile}\n`;
+}
+
+function isJson(text: string): boolean {
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**

@@ -2,6 +2,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { parse as parseYaml } from 'yaml';
 import { main } from '../src/cli.js';
 import { componentCommand } from '../src/commands/component.js';
 import { connectionCommand } from '../src/commands/connection.js';
@@ -368,6 +369,24 @@ describe('design content', () => {
   it('returns the stored YAML verbatim by default', async () => {
     setMesheryctlRunner(async () => ok(JSON.stringify({ name: 'outer', patternFile: yaml })));
     expect(await designCommand(['content', 'outer'])).toBe(yaml);
+  });
+
+  it('converts a design stored as JSON to YAML by default', async () => {
+    // Quoted scalars must keep their type for YAML 1.1 readers such as Go's.
+    const stored = { ...document, version: '1.10', metadata: { enabled: 'on', port: 80 } };
+    setMesheryctlRunner(async () =>
+      ok(JSON.stringify({ name: 'outer', patternFile: JSON.stringify(stored) })),
+    );
+    for (const args of [
+      ['content', 'outer'],
+      ['content', 'outer', '--format', 'yaml'],
+    ]) {
+      const out = await designCommand(args);
+      expect(() => JSON.parse(out)).toThrow();
+      expect(out).toContain('name: inner\n');
+      expect(parseYaml(out)).toEqual(stored);
+      expect(parseYaml(out, { version: '1.1' })).toEqual(stored);
+    }
   });
 
   it('keeps the default YAML for a literal --format=json design name', async () => {
