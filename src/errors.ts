@@ -41,6 +41,13 @@ export class AxiRateLimitError extends AxiResultsError {
   }
 }
 
+/** mesheryctl found several items for a name and wanted the user to pick one. */
+export class AmbiguousNameError extends AxiError {
+  constructor(message: string) {
+    super(message, 'VALIDATION_ERROR', ['Pass the ID instead of the name']);
+  }
+}
+
 /** Minimum mesheryctl release this wrapper targets for view -o json paths. */
 export const REQUIRED_MESHERYCTL_HINT = 'v1.0.69+';
 
@@ -96,14 +103,25 @@ const AUTH_FAILURE_PATTERNS: readonly RegExp[] = [
 ];
 
 /**
- * True when mesheryctl's output reports an authentication failure. Double-quoted
- * spans are dropped first: mesheryctl quotes user-supplied names with %q, and a
+ * Drop double-quoted spans: mesheryctl quotes user-supplied names with %q, and a
  * design named "unauthorized-access" is not an authentication failure.
  */
+function withoutQuoted(text: string): string {
+  return text.replace(/"[^"\n]*"/g, '""');
+}
+
+/** True when mesheryctl's output reports an authentication failure. */
 function isAuthFailure(text: string): boolean {
-  const unquoted = text.replace(/"[^"\n]*"/g, '""');
+  const unquoted = withoutQuoted(text);
   return AUTH_FAILURE_PATTERNS.some((pattern) => pattern.test(unquoted));
 }
+
+/**
+ * How mesheryctl reports a name that needs an interactive choice: an
+ * ErrAmbiguousSelection for models, components and connections, and the
+ * selection prompt itself for designs.
+ */
+const AMBIGUOUS_NAME_PATTERN = /requires an interactive selection|Use the arrow keys to navigate/;
 
 export function mapMesheryctlError(
   stderr: string,
@@ -125,6 +143,9 @@ export function mapMesheryctlError(
       requiredVersion,
       options?.incompatibleNotes,
     );
+  }
+  if (AMBIGUOUS_NAME_PATTERN.test(withoutQuoted(text))) {
+    return new AmbiguousNameError('Several items match this name');
   }
   if (isAuthFailure(text)) {
     return new AxiError(first || 'Meshery authentication required', 'AUTH_REQUIRED', [

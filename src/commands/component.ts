@@ -8,6 +8,7 @@ import { AxiError } from '../errors.js';
 import { selectFields, selectViewFields } from '../fields.js';
 import { asObject, mesheryctlJson, mesheryctlViewArgv } from '../mesheryctl.js';
 import { API } from '../paths.js';
+import { viewResolvingName, type NameLookup } from '../resolve.js';
 import { listQueryFromFlags, listTotal, nextPage, serverGetJson } from '../server.js';
 import { getSuggestions } from '../suggestions.js';
 import {
@@ -35,7 +36,7 @@ flags{view}:
   --fields, --full
 examples:
   mesheryctl-axi component list
-  mesheryctl-axi component view <name>
+  mesheryctl-axi component view <name|id>
 `;
 
 const listSchema: FieldDef[] = [field('name'), field('kind'), field('model'), field('version')];
@@ -89,6 +90,19 @@ function normalizeComponent(item: Record<string, unknown>): Record<string, unkno
   };
 }
 
+/** Several models can define a component with the same name, so show the model too. */
+const componentLookup: NameLookup = {
+  resource: 'component',
+  command: 'component view',
+  path: API.components,
+  key: 'components',
+  names: (item) => [normalizeComponent(item)['name']],
+  describe: (item) => {
+    const { name, model, version, apiVersion } = normalizeComponent(item);
+    return `${name}, model ${model} ${version}, API version ${apiVersion}`;
+  },
+};
+
 async function listComponents(args: string[]): Promise<string> {
   const schema = selectFields(args, listSchema, viewSchema, 'component list');
   const q = listQueryFromFlags(args);
@@ -126,7 +140,9 @@ async function viewComponent(args: string[]): Promise<string> {
       'VALIDATION_ERROR',
     );
   }
-  const payload = await mesheryctlJson(componentViewArgv(name, 'json'));
+  const payload = await viewResolvingName(name, componentLookup, (ref) =>
+    mesheryctlJson(componentViewArgv(ref, 'json')),
+  );
   return renderOutput([
     renderDetail('component', normalizeComponent(asObject(payload)), schema),
     renderHelp(getSuggestions({ domain: 'component', action: 'view' })),
