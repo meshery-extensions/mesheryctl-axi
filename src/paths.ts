@@ -5,6 +5,7 @@ export const API = {
   models: 'api/registry/models',
   components: 'api/registry/components',
   workspaces: 'api/workspaces',
+  organizations: 'api/identity/orgs',
   /** Unauthenticated version probe used for structured system status. */
   version: 'api/system/version',
   /** Active provider selection probe. */
