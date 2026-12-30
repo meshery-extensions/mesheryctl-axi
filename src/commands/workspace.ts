@@ -7,6 +7,7 @@ import {
 } from '../args.js';
 import { AxiError } from '../errors.js';
 import { selectFields } from '../fields.js';
+import { listRows } from '../list-rows.js';
 import { asObject, mesheryctlExec } from '../mesheryctl.js';
 import { API } from '../paths.js';
 import { listQueryFromFlags, listTotal, nextPage, serverGetJson } from '../server.js';
@@ -104,7 +105,13 @@ async function listWorkspaces(args: string[]): Promise<string> {
     path: API.workspaces,
     query: { orgId, page: q.page, pagesize: q.pagesize },
   });
-  const items = workspacesFrom(payload).map(normalizeWorkspace);
+  const rows = listRows(payload, {
+    keys: ['workspaces'],
+    plural: 'workspaces',
+    singular: 'workspace',
+    retry: `mesheryctl-axi workspace list --orgId ${orgId}`,
+  });
+  const items = rows.map(normalizeWorkspace);
   const isEmpty = items.length === 0;
   const total = listTotal(payload);
   return renderOutput([

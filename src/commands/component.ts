@@ -6,6 +6,7 @@ import {
 } from '../args.js';
 import { AxiError } from '../errors.js';
 import { selectFields, selectViewFields } from '../fields.js';
+import { listRows } from '../list-rows.js';
 import { asObject, mesheryctlJson, mesheryctlViewArgv } from '../mesheryctl.js';
 import { API } from '../paths.js';
 import { viewResolvingName, type NameLookup } from '../resolve.js';
@@ -110,10 +111,13 @@ async function listComponents(args: string[]): Promise<string> {
     path: API.components,
     query: { page: q.page, pagesize: q.pagesize },
   });
-  const raw = Array.isArray(payload['components'])
-    ? (payload['components'] as Record<string, unknown>[])
-    : [];
-  const items = raw.map(normalizeComponent);
+  const rows = listRows(payload, {
+    keys: ['components'],
+    plural: 'components',
+    singular: 'component',
+    retry: 'mesheryctl-axi component list',
+  });
+  const items = rows.map(normalizeComponent);
   const isEmpty = items.length === 0;
   const total = listTotal(payload);
   return renderOutput([
