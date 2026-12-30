@@ -9,6 +9,7 @@ import {
 } from '../args.js';
 import { AxiError, AxiPartialFailureError, mapMesheryctlError } from '../errors.js';
 import { selectFields, selectViewFields } from '../fields.js';
+import { listRows } from '../list-rows.js';
 import { asObject, mesheryctlJson, mesheryctlRaw, mesheryctlViewArgv } from '../mesheryctl.js';
 import { API } from '../paths.js';
 import { viewResolvingName, type NameLookup } from '../resolve.js';
@@ -192,7 +193,13 @@ async function listDesigns(args: string[]): Promise<string> {
     path: API.designs,
     query: { page: q.page, pagesize: q.pagesize },
   });
-  const items = designsFromPayload(payload).map(normalizeDesign);
+  const rows = listRows(payload, {
+    keys: ['patterns', 'designs'],
+    plural: 'designs',
+    singular: 'design',
+    retry: 'mesheryctl-axi design list',
+  });
+  const items = rows.map(normalizeDesign);
   const isEmpty = items.length === 0;
   const total = listTotal(payload);
   return renderOutput([

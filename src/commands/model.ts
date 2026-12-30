@@ -8,6 +8,7 @@ import {
 } from '../args.js';
 import { AxiError } from '../errors.js';
 import { selectFields, selectViewFields } from '../fields.js';
+import { listRows } from '../list-rows.js';
 import { asObject, mesheryctlExec, mesheryctlJson, mesheryctlViewArgv } from '../mesheryctl.js';
 import { API } from '../paths.js';
 import { viewResolvingName, type NameLookup } from '../resolve.js';
@@ -140,10 +141,13 @@ async function listModels(args: string[]): Promise<string> {
     path: API.models,
     query: { page: q.page, pagesize: q.pagesize },
   });
-  const raw = Array.isArray(payload['models'])
-    ? (payload['models'] as Record<string, unknown>[])
-    : [];
-  const items = raw.map(normalizeModel);
+  const rows = listRows(payload, {
+    keys: ['models'],
+    plural: 'models',
+    singular: 'model',
+    retry: 'mesheryctl-axi model list',
+  });
+  const items = rows.map(normalizeModel);
   const isEmpty = items.length === 0;
   const total = listTotal(payload);
   return renderOutput([

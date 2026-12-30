@@ -7,6 +7,7 @@ import {
 } from '../args.js';
 import { AxiError } from '../errors.js';
 import { selectFields, selectViewFields } from '../fields.js';
+import { listRows } from '../list-rows.js';
 import { asObject, mesheryctlJson, mesheryctlViewArgv } from '../mesheryctl.js';
 import { API } from '../paths.js';
 import { listQueryFromFlags, listTotal, nextPage, serverGetJson } from '../server.js';
@@ -143,12 +144,14 @@ async function listConnections(args: string[]): Promise<string> {
       status: statuses,
     },
   });
-  const raw = Array.isArray(payload['connections'])
-    ? (payload['connections'] as Record<string, unknown>[])
-    : Array.isArray(payload)
-      ? (payload as Record<string, unknown>[])
-      : [];
-  const items = raw.map(normalizeConnection);
+  const rows = listRows(payload, {
+    keys: ['connections'],
+    plural: 'connections',
+    singular: 'connection',
+    retry: 'mesheryctl-axi connection list',
+    allowBareArray: true,
+  });
+  const items = rows.map(normalizeConnection);
   const isEmpty = items.length === 0;
   const total = listTotal(payload);
   const sourceSummary = payload['statusSummary'] ?? payload['status_summary'];
