@@ -75,8 +75,11 @@ export async function main(options: MainOptions = {}): Promise<void> {
       workspace: workspaceCommand,
       setup: setupCommand,
     },
-    // The SDK also asks for help when a literal --help follows the option separator.
-    getCommandHelp: (command) => (hasHelpFlag(argv) ? COMMAND_HELP[command] : undefined),
+    getCommandHelp: (command) => {
+      // Let design view handle a literal --help after the option separator.
+      if (command === 'design' && argv[1] === 'view' && !hasHelpFlag(argv)) return undefined;
+      return COMMAND_HELP[command];
+    },
     formatError: (error) => {
       const axiError =
         error instanceof AxiError

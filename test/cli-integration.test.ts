@@ -23,6 +23,11 @@ describe('cli main', () => {
       expect(output).toBe(DESIGN_HELP);
       expect(process.exitCode).toBe(0);
 
+      // For import, -- can be the value of -n rather than an option separator.
+      output = '';
+      await main({ argv: ['design', 'import', '-n', '--', '-f', 'app.yaml', '--help'], stdout });
+      expect(output).toBe(DESIGN_HELP);
+
       output = '';
       await main({
         argv: ['design', 'view', '--id', '3817ec9a-1d83-4f6f-9154-0fd4408ba9f0', '--', '--help'],
