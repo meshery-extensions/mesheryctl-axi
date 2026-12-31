@@ -356,6 +356,80 @@ describe('list pagination validation', () => {
   });
 });
 
+describe('design view', () => {
+  const id = '3817ec9a-1d83-4f6f-9154-0fd4408ba9f0';
+
+  it.each([['--id', id], [`--id=${id}`], ['--id', id.replaceAll('-', '')]])(
+    'fetches a design by ID without listing designs (case %#)',
+    async (...args) => {
+      const calls: string[][] = [];
+      setServerAuth(fakeAuth);
+      setServerFetcher(async (url) => {
+        calls.push([url]);
+        return jsonResponse({});
+      });
+      setMesheryctlRunner(async (_bin, argv) => {
+        calls.push(argv);
+        return ok(JSON.stringify({ id, name: 'my-app' }));
+      });
+
+      const out = await designCommand(['view', ...args, '--fields', 'name']);
+      expect(calls).toEqual([['design', 'view', '--id', args[1] ?? id, '--output-format', 'json']]);
+      expect(out).toContain('name: my-app');
+      expect(out).not.toContain(id);
+    },
+  );
+
+  it('recommends a compatible build when mesheryctl v1.0.88 rejects --id', async () => {
+    setMesheryctlRunner(async () => ({
+      stdout: '',
+      stderr: 'Error: unknown flag: --id\n',
+      exitCode: 1,
+    }));
+
+    await expect(designCommand(['view', '--id', id])).rejects.toMatchObject({
+      code: 'MESHERYCTL_INCOMPATIBLE',
+      suggestions: expect.arrayContaining([
+        expect.stringContaining('v1.0.89'),
+        expect.stringMatching(/MESHERYCTL_BIN.*design view --help.*--id/),
+      ]),
+    });
+  });
+
+  it.each([
+    ['my-app', '--id', id],
+    [`--id=${id}`, '--', 'my-app'],
+    ['--id', id, '--id', id],
+    ['--id'],
+    ['--id='],
+    ['--id', '3817ec9a'],
+    ['--id', '00000000-0000-0000-0000-000000000000'],
+  ])('rejects invalid design view arguments before any lookup (case %#)', async (...args) => {
+    setServerAuth(fakeAuth);
+    setMesheryctlRunner(async () => {
+      throw new Error('unexpected mesheryctl call');
+    });
+    setServerFetcher(async () => {
+      throw new Error('unexpected server request');
+    });
+    await expect(designCommand(['view', ...args])).rejects.toMatchObject({
+      code: 'VALIDATION_ERROR',
+    });
+  });
+
+  it.each(['my-app', '3817ec9a', '--id'])('preserves positional lookup for %s', async (name) => {
+    setMesheryctlRunner(async (_bin, argv) => {
+      expect(argv).toEqual(
+        name === '--id'
+          ? ['design', 'view', '--output-format', 'json', '--', name]
+          : ['design', 'view', name, '--output-format', 'json'],
+      );
+      return ok(JSON.stringify({ id, name }));
+    });
+    expect(await designCommand(['view', '--', name])).toContain(id);
+  });
+});
+
 describe('design content', () => {
   const yaml =
     '# stored design\nname: inner\ndescription: |\n  first\n  second\ncomponents:\n  - displayName: web\nrelationships: []\n';

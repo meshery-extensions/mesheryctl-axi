@@ -1,6 +1,11 @@
 import { componentViewArgv } from './commands/component.js';
 import { connectionViewArgv } from './commands/connection.js';
-import { designImportArgv, designViewArgv } from './commands/design.js';
+import {
+  DESIGN_VIEW_ID_MIN_VERSION,
+  designImportArgv,
+  designViewArgv,
+  designViewByIdArgv,
+} from './commands/design.js';
 import { modelImportArgv } from './commands/model-import.js';
 import { modelViewArgv } from './commands/model.js';
 import { signupResendArgv, signupStartArgv, signupVerifyArgv } from './commands/signup.js';
@@ -23,8 +28,8 @@ export interface MesheryctlContractCase {
   argv: string[];
   /**
    * Minimum released `mesheryctl` version (`X.Y.Z`) required by this case.
-   * Used by `test/contract/mesheryctl.test.ts` to gate unreleased subcommands
-   * against older `latest` binaries without hiding future regressions.
+   * Set this only on cases that need a new subcommand or flag so
+   * `test/contract/mesheryctl.test.ts` still checks older forms.
    */
   minVersion?: string;
 }
@@ -87,6 +92,14 @@ export const MESHERYCTL_CONTRACT_CASES: MesheryctlContractCase[] = [
     argv: modelImportArgv(['-f', './my model']),
   },
   viewCase('design view', ['design', 'view'], designViewArgv('<name>', 'json')),
+  {
+    axi: 'design view --id',
+    path: ['design', 'view'],
+    // meshery/meshery#27791 landed after v1.0.88.
+    minVersion: DESIGN_VIEW_ID_MIN_VERSION,
+    flags: ['--id', '--output-format'],
+    argv: designViewByIdArgv('<uuid>'),
+  },
   viewCase('design content', ['design', 'view'], designViewArgv('<name>', 'json')),
   {
     axi: 'design import',
