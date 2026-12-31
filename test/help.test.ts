@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { componentCommand } from '../src/commands/component.js';
 import { connectionCommand } from '../src/commands/connection.js';
 import { designCommand } from '../src/commands/design.js';
+import { environmentCommand } from '../src/commands/environment.js';
 import { modelCommand } from '../src/commands/model.js';
 import { organizationCommand } from '../src/commands/organization.js';
 import { setupCommand } from '../src/commands/setup.js';
@@ -40,6 +41,8 @@ describe('-h prints help without running the command', () => {
     ['organization', organizationCommand, ['list', '-h']],
     ['workspace', workspaceCommand, ['list', '-h']],
     ['workspace', workspaceCommand, ['view', 'demo', '-h']],
+    ['environment', environmentCommand, ['list', '-h']],
+    ['environment', environmentCommand, ['view', 'demo', '-h']],
     ['setup', setupCommand, ['-h']],
     ['setup', setupCommand, ['hooks', '-h']],
   ])('%s: %#', async (name, command, args) => {

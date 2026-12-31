@@ -116,9 +116,9 @@ fields followed by a suggestion for `system status`.
 
 #### 3. Use reporting and content commands correctly
 
-List commands query the Meshery Server API using the endpoint and token from the
-active context. They do not scrape tables or pass unsupported JSON flags to
-`mesheryctl`:
+Most list commands query the Meshery Server API using the endpoint and token
+from the active context. They do not scrape tables or pass unsupported JSON
+flags to `mesheryctl`:
 
 Authenticated API requests require HTTPS for remote endpoints. Plain HTTP is
 allowed for loopback endpoints such as `localhost`, `127.0.0.1`, and `[::1]`.
@@ -134,14 +134,19 @@ npx -y mesheryctl-axi model list --count
 npx -y mesheryctl-axi component list
 npx -y mesheryctl-axi organization list
 npx -y mesheryctl-axi workspace list --orgId <org-id>
+npx -y mesheryctl-axi environment list --orgId <org-id>
 ```
 
-`workspace` commands need `--orgId` (mesheryctl requires it); `organization list`
-returns the IDs, and when you belong to one organization its `help[]` already
-names the `workspace list --orgId <id>` command. `workspace view`
-takes an id or an exact name; a name is resolved through the Server API instead
-of mesheryctl's interactive picker, and an ambiguous name returns one `view`
-command per match.
+`workspace` and `environment` commands need `--orgId` (mesheryctl requires
+it); `organization list` returns the IDs, and when you belong to one
+organization its `help[]` already names the `workspace list --orgId <id>`
+command. `workspace view` takes an id or an exact name; a name is resolved
+through the Server API instead of mesheryctl's interactive picker, and an
+ambiguous name returns one `view` command per match. `environment list` wraps
+`mesheryctl environment list --output-format json`; `environment view` takes
+an id or an exact name resolved from that list, because
+`mesheryctl environment view` takes no id and prompts when an organization
+has more than one environment.
 
 `design view` accepts a name or ID prefix as a positional argument. To fetch
 metadata without listing designs, omit that argument and pass the full UUID
@@ -322,6 +327,7 @@ mesheryctl-axi model list|view|content
 mesheryctl-axi component list|view
 mesheryctl-axi organization list
 mesheryctl-axi workspace list|view
+mesheryctl-axi environment list|view
 ```
 
 ### Development

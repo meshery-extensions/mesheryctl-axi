@@ -7,6 +7,7 @@ export type SuggestionContext = {
     | 'model'
     | 'component'
     | 'workspace'
+    | 'environment'
     | 'organization';
   action: string;
   isEmpty?: boolean;
@@ -16,7 +17,7 @@ export type SuggestionContext = {
   name?: string;
   /** Kubernetes context the command targeted, kept in follow-up commands. */
   context?: string;
-  /** Organization the command targeted, or the only one listed, for follow-up workspace commands. */
+  /** Organization the command targeted, or the only one listed, for follow-up workspace/environment commands. */
   orgId?: string;
   /** Sign-up ID returned by `system signup start` for follow-up commands. */
   signupId?: string;
@@ -58,6 +59,12 @@ export function getSuggestions(ctx: SuggestionContext): string[] {
       const org = ` --orgId ${ctx.orgId === undefined ? '<org-id>' : suggestionValue(ctx.orgId)}`;
       if (action === 'list') hints.push(`mesheryctl-axi workspace view <id>${org}`);
       else hints.push(`mesheryctl-axi workspace list${org}`);
+      break;
+    }
+    case 'environment': {
+      const org = ` --orgId ${ctx.orgId === undefined ? '<org-id>' : suggestionValue(ctx.orgId)}`;
+      if (action === 'list') hints.push(`mesheryctl-axi environment view <id>${org}`);
+      else hints.push(`mesheryctl-axi environment list${org}`);
       break;
     }
     case 'organization': {

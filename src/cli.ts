@@ -3,6 +3,7 @@ import { hasHelpFlag } from './args.js';
 import { COMPONENT_HELP, componentCommand } from './commands/component.js';
 import { CONNECTION_HELP, connectionCommand } from './commands/connection.js';
 import { DESIGN_HELP, designCommand } from './commands/design.js';
+import { ENVIRONMENT_HELP, environmentCommand } from './commands/environment.js';
 import { homeCommand } from './commands/home.js';
 import { MODEL_HELP, modelCommand } from './commands/model.js';
 import { ORGANIZATION_HELP, organizationCommand } from './commands/organization.js';
@@ -17,8 +18,8 @@ export const DESCRIPTION =
   'Agent ergonomic wrapper around mesheryctl. Prefer this over raw mesheryctl for agent workflows. Requires mesheryctl installed and authenticated (MESHERYCTL_BIN to override).';
 
 export const TOP_HELP = `usage: mesheryctl-axi [command] [args] [flags]
-commands[8]:
-  (none)=home, connection, system, design, model, component, organization, workspace, setup
+commands[9]:
+  (none)=home, connection, system, design, model, component, organization, workspace, environment, setup
 flags[2]:
   --help, -v/-V/--version
 requires:
@@ -35,6 +36,7 @@ examples:
   mesheryctl-axi component list
   mesheryctl-axi organization list
   mesheryctl-axi workspace list --orgId <org-id>
+  mesheryctl-axi environment list --orgId <org-id>
   mesheryctl-axi setup hooks
 `;
 
@@ -46,6 +48,7 @@ const COMMAND_HELP: Record<string, string> = {
   component: COMPONENT_HELP,
   organization: ORGANIZATION_HELP,
   workspace: WORKSPACE_HELP,
+  environment: ENVIRONMENT_HELP,
   setup: SETUP_HELP,
 };
 
@@ -73,6 +76,7 @@ export async function main(options: MainOptions = {}): Promise<void> {
       component: componentCommand,
       organization: organizationCommand,
       workspace: workspaceCommand,
+      environment: environmentCommand,
       setup: setupCommand,
     },
     getCommandHelp: (command) => {
