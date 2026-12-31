@@ -1,4 +1,5 @@
 import { runAxiCli } from 'axi-sdk-js';
+import { hasHelpFlag } from './args.js';
 import { COMPONENT_HELP, componentCommand } from './commands/component.js';
 import { CONNECTION_HELP, connectionCommand } from './commands/connection.js';
 import { DESIGN_HELP, designCommand } from './commands/design.js';
@@ -56,8 +57,9 @@ type MainOptions = {
 };
 
 export async function main(options: MainOptions = {}): Promise<void> {
+  const argv = options.argv ?? process.argv.slice(2);
   await runAxiCli({
-    ...(options.argv ? { argv: options.argv } : {}),
+    argv,
     description: DESCRIPTION,
     version: VERSION,
     topLevelHelp: TOP_HELP,
@@ -73,7 +75,8 @@ export async function main(options: MainOptions = {}): Promise<void> {
       workspace: workspaceCommand,
       setup: setupCommand,
     },
-    getCommandHelp: (command) => COMMAND_HELP[command],
+    // The SDK also asks for help when a literal --help follows the option separator.
+    getCommandHelp: (command) => (hasHelpFlag(argv) ? COMMAND_HELP[command] : undefined),
     formatError: (error) => {
       const axiError =
         error instanceof AxiError

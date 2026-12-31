@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { main } from '../src/cli.js';
+import { DESIGN_HELP } from '../src/commands/design.js';
 import { setMesheryctlRunner } from '../src/mesheryctl.js';
 
 afterEach(() => {
@@ -7,6 +8,34 @@ afterEach(() => {
 });
 
 describe('cli main', () => {
+  it('treats --help after the separator as a design name, not a help request', async () => {
+    const previous = process.exitCode;
+    let output = '';
+    const stdout = {
+      write: (chunk: string) => {
+        output += chunk;
+        return true;
+      },
+    };
+    try {
+      process.exitCode = 0;
+      await main({ argv: ['design', '--help'], stdout });
+      expect(output).toBe(DESIGN_HELP);
+      expect(process.exitCode).toBe(0);
+
+      output = '';
+      await main({
+        argv: ['design', 'view', '--id', '3817ec9a-1d83-4f6f-9154-0fd4408ba9f0', '--', '--help'],
+        stdout,
+      });
+      expect(output).toContain('code: VALIDATION_ERROR');
+      expect(output).toContain('--id cannot be combined');
+      expect(process.exitCode).toBe(2);
+    } finally {
+      process.exitCode = previous;
+    }
+  });
+
   it.each([
     ['view', 'absent-model'],
     ['content', 'absent-model'],
