@@ -34,7 +34,7 @@ import {
 
 export const DESIGN_FLAGS: Record<string, readonly string[]> = {
   list: ['--page', '--pagesize', '--limit', '--fields', '--full'],
-  view: ['--fields', '--full'],
+  view: ['--id', '--fields', '--full'],
   content: ['--format'],
   import: ['-f', '--file', '-s', '--source-type', '-n', '--name'],
   evaluate: [],
@@ -48,7 +48,7 @@ subcommands[7]:
 flags{list}:
   --page, --pagesize, --limit, --fields, --full
 flags{view}:
-  --fields, --full
+  --id <uuid> (instead of a name or prefix), --fields, --full
 flags{content}:
   --format yaml|json (default yaml)
 flags{import}:
@@ -67,6 +67,7 @@ notes:
 examples:
   mesheryctl-axi design list
   mesheryctl-axi design view <name>
+  mesheryctl-axi design view --id <uuid>
   mesheryctl-axi design content <name> --format yaml
   mesheryctl-axi design import -f app.yaml -s manifest -n my-app
   mesheryctl-axi design evaluate <name>
@@ -147,6 +148,10 @@ export function designViewArgv(name: string, format: string): string[] {
   return mesheryctlViewArgv('design', name, format);
 }
 
+export function designViewByIdArgv(id: string): string[] {
+  return ['design', 'view', '--id', id, '--output-format', 'json'];
+}
+
 /** Map a design from mesheryctl or Meshery Server onto the wrapper's snake_case fields. */
 function normalizeDesign(item: Record<string, unknown>): Record<string, unknown> {
   // Server-canonical spelling is camelCase userId (MesheryPattern.UserID).
@@ -217,19 +222,38 @@ async function listDesigns(args: string[]): Promise<string> {
   ]);
 }
 
-/** `design view <name>`: one design's metadata, rendered as TOON. */
-async function viewDesign(args: string[]): Promise<string> {
-  const schema = selectViewFields(args, viewSchema, viewSchema, 'design view');
-  const name = getSinglePositional(args, ['--fields'], 'design view');
-  if (!name) {
-    throw new AxiError(
-      'Design name is required: mesheryctl-axi design view <name>',
-      'VALIDATION_ERROR',
-    );
+async function fetchDesignView(args: string[]): Promise<unknown> {
+  const name = getSinglePositional(args, ['--fields', '--id'], 'design view');
+  const separator = args.indexOf('--');
+  const flags = separator < 0 ? args : args.slice(0, separator);
+  const idFlags = flags.filter((arg) => arg === '--id' || arg.startsWith('--id='));
+  if (idFlags.length > 0) {
+    if (idFlags.length > 1) {
+      throw new AxiError('Provide --id only once', 'VALIDATION_ERROR');
+    }
+    if (name !== undefined) {
+      throw new AxiError(
+        '--id cannot be combined with a design name or prefix',
+        'VALIDATION_ERROR',
+      );
+    }
+    const id = getFlag(flags, '--id');
+    if (!id || (!DESIGN_UUID.test(id) && !/^[0-9a-f]{32}$/i.test(id)) || /^[0-]+$/.test(id)) {
+      throw new AxiError('--id requires a full, non-zero UUID', 'VALIDATION_ERROR');
+    }
+    return mesheryctlJson(designViewByIdArgv(id));
   }
-  const payload = await viewResolvingName(name, designLookup('design view'), (ref) =>
+  if (!name) {
+    throw new AxiError('Provide a design name, ID prefix, or --id <uuid>', 'VALIDATION_ERROR');
+  }
+  return viewResolvingName(name, designLookup('design view'), (ref) =>
     mesheryctlJson(designViewArgv(ref, 'json')),
   );
+}
+
+async function viewDesign(args: string[]): Promise<string> {
+  const schema = selectViewFields(args, viewSchema, viewSchema, 'design view');
+  const payload = await fetchDesignView(args);
   return renderOutput([
     renderDetail('design', normalizeDesign(asObject(payload)), schema),
     renderHelp(getSuggestions({ domain: 'design', action: 'view' })),

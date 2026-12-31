@@ -143,6 +143,14 @@ takes an id or an exact name; a name is resolved through the Server API instead
 of mesheryctl's interactive picker, and an ambiguous name returns one `view`
 command per match.
 
+To fetch a design directly without listing designs, pass its full UUID instead
+of a name or ID prefix. This requires a `mesheryctl` build whose
+`design view --help` lists `--id`.
+
+```bash
+npx -y mesheryctl-axi design view --id 3817ec9a-1d83-4f6f-9154-0fd4408ba9f0
+```
+
 `design import` wraps `mesheryctl design import` and returns the new design's
 full ID (mesheryctl prints only its first 8 characters) and component count:
 

@@ -1,6 +1,6 @@
 import { componentViewArgv } from './commands/component.js';
 import { connectionViewArgv } from './commands/connection.js';
-import { designImportArgv, designViewArgv } from './commands/design.js';
+import { designImportArgv, designViewArgv, designViewByIdArgv } from './commands/design.js';
 import { modelImportArgv } from './commands/model-import.js';
 import { modelViewArgv } from './commands/model.js';
 import { signupResendArgv, signupStartArgv, signupVerifyArgv } from './commands/signup.js';
@@ -87,6 +87,14 @@ export const MESHERYCTL_CONTRACT_CASES: MesheryctlContractCase[] = [
     argv: modelImportArgv(['-f', './my model']),
   },
   viewCase('design view', ['design', 'view'], designViewArgv('<name>', 'json')),
+  {
+    axi: 'design view --id',
+    path: ['design', 'view'],
+    // meshery/meshery#27791 landed after v1.0.88.
+    minVersion: '1.0.89',
+    flags: ['--id', '--output-format'],
+    argv: designViewByIdArgv('<uuid>'),
+  },
   viewCase('design content', ['design', 'view'], designViewArgv('<name>', 'json')),
   {
     axi: 'design import',
