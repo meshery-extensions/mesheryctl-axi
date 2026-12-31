@@ -140,10 +140,7 @@ export function designImportArgv(file: string, sourceType?: string, name?: strin
   ];
 }
 
-/**
- * argv the wrapper sends to `mesheryctl design view`.
- * Exported so the mesheryctl contract suite can check it against a real binary.
- */
+/** The contract suite checks this positional form independently of `--id` support. */
 export function designViewArgv(name: string, format: string): string[] {
   return mesheryctlViewArgv('design', name, format);
 }

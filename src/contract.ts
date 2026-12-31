@@ -28,8 +28,8 @@ export interface MesheryctlContractCase {
   argv: string[];
   /**
    * Minimum released `mesheryctl` version (`X.Y.Z`) required by this case.
-   * Used by `test/contract/mesheryctl.test.ts` to gate unreleased subcommands
-   * against older `latest` binaries without hiding future regressions.
+   * Set this only on cases that need a new subcommand or flag so
+   * `test/contract/mesheryctl.test.ts` still checks older forms.
    */
   minVersion?: string;
 }

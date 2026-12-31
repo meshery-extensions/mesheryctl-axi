@@ -1,8 +1,7 @@
 name: mesheryctl contract
 
-# Checks every argv the wrapper sends to `mesheryctl` against the latest
-# released binary (issue #7). Runs on PRs and weekly so an upstream flag
-# change fails here instead of silently breaking the wrapper as in #5.
+# See src/contract.ts for the cases and their minimum client versions (issue #7).
+# Catch upstream flag changes before they silently break the wrapper as in #5.
 
 on:
   pull_request:
