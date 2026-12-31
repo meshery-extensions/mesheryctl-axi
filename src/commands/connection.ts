@@ -10,7 +10,7 @@ import { selectFields, selectViewFields } from '../fields.js';
 import { listRows } from '../list-rows.js';
 import { asObject, mesheryctlJson, mesheryctlViewArgv } from '../mesheryctl.js';
 import { API } from '../paths.js';
-import { listQueryFromFlags, listTotal, nextPage, serverGetJson } from '../server.js';
+import { lastPage, listQueryFromFlags, listTotal, nextPage, serverGetJson } from '../server.js';
 import { getSuggestions, suggestionValue } from '../suggestions.js';
 import {
   emptyState,
@@ -198,6 +198,7 @@ async function listConnections(args: string[]): Promise<string> {
         domain: 'connection',
         action: 'list',
         isEmpty,
+        lastPage: lastPage(q.pagesize, items.length, total),
         nextPage: nextPage(q.page, q.pagesize, items.length, total),
         nextPageFlags: [
           ...(q.pagesize === 10 ? [] : ['--pagesize', String(q.pagesize)]),

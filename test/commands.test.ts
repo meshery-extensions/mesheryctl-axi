@@ -356,6 +356,34 @@ describe('list pagination validation', () => {
   });
 });
 
+describe('list page past the last one', () => {
+  it.each([
+    ['design', 'patterns', designCommand],
+    ['model', 'models', modelCommand],
+    ['component', 'components', componentCommand],
+    ['connection', 'connections', connectionCommand],
+  ] as const)('%s list names the last page', async (domain, key, command) => {
+    setServerAuth(fakeAuth);
+    setServerFetcher(async () => jsonResponse({ totalCount: 51, [key]: [] }));
+
+    const out = await command(['list', '--page', '9', '--pagesize', '25']);
+
+    expect(out).toContain('This page is empty - the last page is 3');
+    expect(out).toContain(`mesheryctl-axi ${domain} list --page 3 --pagesize 25`);
+    expect(out).not.toContain('create one');
+  });
+
+  it('still says that nothing exists when the total is zero', async () => {
+    setServerAuth(fakeAuth);
+    setServerFetcher(async () => jsonResponse({ totalCount: 0, patterns: [] }));
+
+    const out = await designCommand(['list', '--page', '9']);
+
+    expect(out).toContain('No design resources found - create one');
+    expect(out).not.toContain('--page');
+  });
+});
+
 describe('design content', () => {
   const yaml =
     '# stored design\nname: inner\ndescription: |\n  first\n  second\ncomponents:\n  - displayName: web\nrelationships: []\n';

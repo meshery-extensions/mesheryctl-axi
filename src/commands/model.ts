@@ -12,7 +12,7 @@ import { listRows } from '../list-rows.js';
 import { asObject, mesheryctlExec, mesheryctlJson, mesheryctlViewArgv } from '../mesheryctl.js';
 import { API } from '../paths.js';
 import { viewResolvingName, type NameLookup } from '../resolve.js';
-import { listQueryFromFlags, listTotal, nextPage, serverGetJson } from '../server.js';
+import { lastPage, listQueryFromFlags, listTotal, nextPage, serverGetJson } from '../server.js';
 import { getSuggestions } from '../suggestions.js';
 import {
   emptyState,
@@ -158,6 +158,7 @@ async function listModels(args: string[]): Promise<string> {
         domain: 'model',
         action: 'list',
         isEmpty,
+        lastPage: lastPage(q.pagesize, items.length, total),
         nextPage: nextPage(q.page, q.pagesize, items.length, total),
         nextPageFlags: q.pagesize === 10 ? [] : ['--pagesize', String(q.pagesize)],
       }),

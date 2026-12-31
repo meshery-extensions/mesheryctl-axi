@@ -10,7 +10,7 @@ import { selectFields } from '../fields.js';
 import { listRows } from '../list-rows.js';
 import { asObject, mesheryctlExec } from '../mesheryctl.js';
 import { API } from '../paths.js';
-import { listQueryFromFlags, listTotal, nextPage, serverGetJson } from '../server.js';
+import { lastPage, listQueryFromFlags, listTotal, nextPage, serverGetJson } from '../server.js';
 import { getSuggestions } from '../suggestions.js';
 import {
   emptyState,
@@ -122,6 +122,7 @@ async function listWorkspaces(args: string[]): Promise<string> {
         domain: 'workspace',
         action: 'list',
         isEmpty,
+        lastPage: lastPage(q.pagesize, items.length, total),
         orgId,
         nextPage: nextPage(q.page, q.pagesize, items.length, total),
         nextPageFlags: [
