@@ -1,4 +1,4 @@
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -7,11 +7,30 @@ import { loadMesheryAuth } from '../src/config.js';
 import { setMesheryctlRunner } from '../src/mesheryctl.js';
 import { setServerAuth, setServerFetcher } from '../src/server.js';
 
+const originalHome = process.env['HOME'];
+const originalUserProfile = process.env['USERPROFILE'];
+
+/** Point homedir() at a temp dir (HOME on POSIX, USERPROFILE on Windows). */
+function setHome(dir: string): void {
+  process.env['HOME'] = dir;
+  process.env['USERPROFILE'] = dir;
+}
+
+function restoreEnv(name: string, value: string | undefined): void {
+  if (value === undefined) {
+    delete process.env[name];
+  } else {
+    process.env[name] = value;
+  }
+}
+
 afterEach(() => {
   setServerAuth(undefined);
   setServerFetcher(undefined);
   setMesheryctlRunner(undefined);
   delete process.env['MESHERY_CONFIG'];
+  restoreEnv('HOME', originalHome);
+  restoreEnv('USERPROFILE', originalUserProfile);
 });
 
 describe('config + system context', () => {
@@ -179,6 +198,92 @@ describe('loadMesheryAuth token requirements', () => {
         '',
       ].join('\n'),
     );
+
+    await expect(loadMesheryAuth(configPath)).rejects.toMatchObject({
+      code: 'AUTH_REQUIRED',
+    });
+  });
+});
+
+/** Writes a config.yaml in dir with the given token location and provider. */
+async function writeTokenConfig(
+  dir: string,
+  options: { location: string; provider?: string },
+): Promise<string> {
+  const configPath = join(dir, 'config.yaml');
+  await writeFile(
+    configPath,
+    [
+      'current-context: local',
+      'contexts:',
+      '  local:',
+      '    endpoint: http://127.0.0.1:9081',
+      '    token: default',
+      ...(options.provider ? [`    provider: ${options.provider}`] : []),
+      'tokens:',
+      '  - name: default',
+      `    location: ${options.location}`,
+      '',
+    ].join('\n'),
+  );
+  return configPath;
+}
+
+describe('loadMesheryAuth token file resolution', () => {
+  it('expands a "~/..." token location under the home directory', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'mesheryctl-axi-'));
+    setHome(dir);
+    await mkdir(join(dir, 'tokens'), { recursive: true });
+    await writeFile(
+      join(dir, 'tokens', 'remote.json'),
+      JSON.stringify({ token: 'abc', 'meshery-provider': 'Meshery' }),
+    );
+    const configPath = await writeTokenConfig(dir, { location: '~/tokens/remote.json' });
+
+    const auth = await loadMesheryAuth(configPath);
+    expect(auth.tokenPath).toBe(join(dir, 'tokens', 'remote.json'));
+    expect(auth.tokenValue).toBe('abc');
+  });
+
+  it('resolves a relative token location under ~/.meshery', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'mesheryctl-axi-'));
+    setHome(dir);
+    await mkdir(join(dir, '.meshery'), { recursive: true });
+    await writeFile(
+      join(dir, '.meshery', 'auth.json'),
+      JSON.stringify({ token: 'abc', 'meshery-provider': 'Meshery' }),
+    );
+    const configPath = await writeTokenConfig(dir, { location: 'auth.json' });
+
+    const auth = await loadMesheryAuth(configPath);
+    expect(auth.tokenPath).toBe(join(dir, '.meshery', 'auth.json'));
+    expect(auth.tokenValue).toBe('abc');
+  });
+
+  // mesheryctl reads a blank token file as an empty Local token when the
+  // current context's provider is Local or its legacy alias None.
+  it.each(['Local', 'None', 'local', 'NONE'])(
+    'accepts a blank token file for the %s provider',
+    async (provider) => {
+      const dir = await mkdtemp(join(tmpdir(), 'mesheryctl-axi-'));
+      const tokenPath = join(dir, 'auth.json');
+      await writeFile(tokenPath, ' \n\t');
+      const configPath = await writeTokenConfig(dir, { location: tokenPath, provider });
+
+      const auth = await loadMesheryAuth(configPath);
+      expect(auth.tokenValue).toBe('');
+      expect(auth.providerValue).toBe('Local');
+    },
+  );
+
+  it.each([
+    ['a remote provider', 'Meshery'],
+    ['no provider', undefined],
+  ])('rejects a blank token file with %s', async (_label, provider) => {
+    const dir = await mkdtemp(join(tmpdir(), 'mesheryctl-axi-'));
+    const tokenPath = join(dir, 'auth.json');
+    await writeFile(tokenPath, '');
+    const configPath = await writeTokenConfig(dir, { location: tokenPath, provider });
 
     await expect(loadMesheryAuth(configPath)).rejects.toMatchObject({
       code: 'AUTH_REQUIRED',
