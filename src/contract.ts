@@ -1,6 +1,7 @@
 import { componentViewArgv } from './commands/component.js';
 import { connectionViewArgv } from './commands/connection.js';
 import { designImportArgv, designViewArgv } from './commands/design.js';
+import { environmentListArgv } from './commands/environment.js';
 import { modelImportArgv } from './commands/model-import.js';
 import { modelViewArgv } from './commands/model.js';
 import { signupResendArgv, signupStartArgv, signupVerifyArgv } from './commands/signup.js';
@@ -74,10 +75,11 @@ function viewCase(axi: string, path: string[], argv: string[]): MesheryctlContra
 }
 
 /**
- * Every argv this package sends to the `mesheryctl` binary. Lists, status,
- * and context go through the Server API or local config instead (see #5), so
- * only `view`, `import`, and `system signup` calls appear here. Add a case here
- * whenever a command starts spawning a new `mesheryctl` subcommand or flag.
+ * Every argv this package sends to the `mesheryctl` binary. Most lists,
+ * status, and context go through the Server API or local config instead
+ * (see #5); `environment list` is the exception, as it accepts
+ * `--output-format`. Add a case here whenever a command starts spawning a
+ * new `mesheryctl` subcommand or flag.
  */
 export const MESHERYCTL_CONTRACT_CASES: MesheryctlContractCase[] = [
   {
@@ -98,6 +100,12 @@ export const MESHERYCTL_CONTRACT_CASES: MesheryctlContractCase[] = [
   viewCase('model content', ['model', 'view'], modelViewArgv('<name>', 'yaml')),
   viewCase('component view', ['component', 'view'], componentViewArgv('<name>', 'json')),
   viewCase('connection view', ['connection', 'view'], connectionViewArgv('<id>', 'json')),
+  {
+    axi: 'environment list',
+    path: ['environment', 'list'],
+    flags: ['--orgId', '--page', '--pagesize', '--output-format'],
+    argv: environmentListArgv('<org-id>', 1, 10, 'json'),
+  },
   {
     axi: 'workspace view',
     path: ['workspace', 'view'],
