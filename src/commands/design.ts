@@ -148,6 +148,8 @@ export function designViewArgv(name: string, format: string): string[] {
   return mesheryctlViewArgv('design', name, format);
 }
 
+export const DESIGN_VIEW_ID_MIN_VERSION = '1.0.89';
+
 export function designViewByIdArgv(id: string): string[] {
   return ['design', 'view', '--id', id, '--output-format', 'json'];
 }
@@ -241,7 +243,12 @@ async function fetchDesignView(args: string[]): Promise<unknown> {
     if (!id || (!DESIGN_UUID.test(id) && !/^[0-9a-f]{32}$/i.test(id)) || /^[0-]+$/.test(id)) {
       throw new AxiError('--id requires a full, non-zero UUID', 'VALIDATION_ERROR');
     }
-    return mesheryctlJson(designViewByIdArgv(id));
+    return mesheryctlJson(designViewByIdArgv(id), {
+      requiredVersion: `v${DESIGN_VIEW_ID_MIN_VERSION}`,
+      incompatibleNotes: [
+        'Set MESHERYCTL_BIN to a build whose `mesheryctl design view --help` lists `--id`',
+      ],
+    });
   }
   if (!name) {
     throw new AxiError('Provide a design name, ID prefix, or --id <uuid>', 'VALIDATION_ERROR');

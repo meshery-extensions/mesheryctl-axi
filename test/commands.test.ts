@@ -380,6 +380,22 @@ describe('design view', () => {
     },
   );
 
+  it('recommends a compatible build when mesheryctl v1.0.88 rejects --id', async () => {
+    setMesheryctlRunner(async () => ({
+      stdout: '',
+      stderr: 'Error: unknown flag: --id\n',
+      exitCode: 1,
+    }));
+
+    await expect(designCommand(['view', '--id', id])).rejects.toMatchObject({
+      code: 'MESHERYCTL_INCOMPATIBLE',
+      suggestions: expect.arrayContaining([
+        expect.stringContaining('v1.0.89'),
+        expect.stringMatching(/MESHERYCTL_BIN.*design view --help.*--id/),
+      ]),
+    });
+  });
+
   it.each([
     ['my-app', '--id', id],
     [`--id=${id}`, '--', 'my-app'],
