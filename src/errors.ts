@@ -48,7 +48,7 @@ export class AmbiguousNameError extends AxiError {
   }
 }
 
-/** Minimum mesheryctl release this wrapper targets for view -o json paths. */
+/** Default minimum for JSON views. Commands that need newer flags override `requiredVersion`. */
 export const REQUIRED_MESHERYCTL_HINT = 'v1.0.69+';
 
 /** Minimum mesheryctl release supporting non-interactive `system signup` subcommands. */

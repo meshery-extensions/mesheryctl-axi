@@ -1,5 +1,10 @@
 import { execFile, type ExecFileException } from 'node:child_process';
-import { AxiError, mapMesheryctlError, mesheryctlNotInstalledError } from './errors.js';
+import {
+  AxiError,
+  mapMesheryctlError,
+  mesheryctlNotInstalledError,
+  type MapMesheryctlErrorOptions,
+} from './errors.js';
 
 export interface ExecResult {
   stdout: string;
@@ -123,8 +128,11 @@ async function run(args: string[], stdin?: string): Promise<ExecResult> {
 }
 
 /** Execute mesheryctl and return parsed JSON. */
-export async function mesheryctlJson<T = unknown>(args: string[]): Promise<T> {
-  const text = (await mesheryctlExec(args)).trim();
+export async function mesheryctlJson<T = unknown>(
+  args: string[],
+  errorOptions?: MapMesheryctlErrorOptions,
+): Promise<T> {
+  const text = (await mesheryctlExec(args, errorOptions)).trim();
   if (!text) {
     throw new AxiError('Unexpected empty mesheryctl JSON output', 'UNKNOWN');
   }
@@ -136,12 +144,15 @@ export async function mesheryctlJson<T = unknown>(args: string[]): Promise<T> {
 }
 
 /** Execute mesheryctl and return raw stdout (for YAML/JSON content retrieve). */
-export async function mesheryctlExec(args: string[]): Promise<string> {
+export async function mesheryctlExec(
+  args: string[],
+  errorOptions?: MapMesheryctlErrorOptions,
+): Promise<string> {
   const result = await mesheryctlRaw(args);
   // Partial stdout is data, not an error message, so never report or classify it.
   if (result.interrupted) throw new AxiError(result.interrupted, 'UNKNOWN');
   if (result.exitCode !== 0)
-    throw mapMesheryctlError(result.stderr || result.stdout, result.exitCode);
+    throw mapMesheryctlError(result.stderr || result.stdout, result.exitCode, errorOptions);
   // mesheryctl v1.0.88 reports a missing model on stderr but exits successfully.
   // Both model view and model content use this lookup, regardless of format.
   if (args[0] === 'model' && args[1] === 'view' && !result.stdout.trim()) {

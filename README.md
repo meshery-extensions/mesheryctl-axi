@@ -157,6 +157,15 @@ with `--id`. If `mesheryctl design view --help` omits `--id`,
 npx -y mesheryctl-axi design view --id 3817ec9a-1d83-4f6f-9154-0fd4408ba9f0
 ```
 
+`design view` accepts a name or ID prefix as a positional argument. To fetch
+metadata without listing designs, omit that argument and pass the full UUID
+with `--id`. If `mesheryctl design view --help` omits `--id`,
+[set `MESHERYCTL_BIN`](#1-prepare-the-environment) to a build that supports it.
+
+```bash
+npx -y mesheryctl-axi design view --id 3817ec9a-1d83-4f6f-9154-0fd4408ba9f0
+```
+
 `design import` wraps `mesheryctl design import` and returns the new design's
 full ID (mesheryctl prints only its first 8 characters) and component count:
 
