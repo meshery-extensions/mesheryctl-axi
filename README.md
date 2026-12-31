@@ -148,6 +148,15 @@ an id or an exact name resolved from that list, because
 `mesheryctl environment view` takes no id and prompts when an organization
 has more than one environment.
 
+`design view` accepts a name or ID prefix as a positional argument. To fetch
+metadata without listing designs, omit that argument and pass the full UUID
+with `--id`. If `mesheryctl design view --help` omits `--id`,
+[set `MESHERYCTL_BIN`](#1-prepare-the-environment) to a build that supports it.
+
+```bash
+npx -y mesheryctl-axi design view --id 3817ec9a-1d83-4f6f-9154-0fd4408ba9f0
+```
+
 `design import` wraps `mesheryctl design import` and returns the new design's
 full ID (mesheryctl prints only its first 8 characters) and component count:
 
@@ -332,12 +341,13 @@ make dev ARGS="connection list"   # run from source
 
 CI ([`node-checks.yml`](.github/workflows/node-checks.yml)) builds, tests, smoke-runs the built bin, and dry-runs `npm pack` on Node.js 22 and 24.
 
-The unit tests mock `mesheryctl`; the contract suite checks the real thing.
-Every argv the wrapper sends to the binary is centralized in argv builders
-(`*ViewArgv` in `src/commands/`) and enumerated in `src/contract.ts`, and
-[`mesheryctl-contract.yml`](.github/workflows/mesheryctl-contract.yml) installs
-the latest `mesheryctl` release and asserts each subcommand exists and accepts
-its flags — on every PR and weekly. Run it locally with a real binary:
+The unit tests mock `mesheryctl`. On every PR and weekly, the
+[contract workflow](.github/workflows/mesheryctl-contract.yml) checks the latest
+`mesheryctl` release's `--help` output for the expected subcommands and flags.
+The cases in [`src/contract.ts`](src/contract.ts) use the same argument builders
+as the [commands](src/commands/). By default, the suite skips cases that require
+a newer client than the one it detects. To run it locally, point `MESHERYCTL_BIN`
+at the binary you want to check.
 
 ```bash
 MESHERYCTL_BIN=/path/to/mesheryctl MESHERYCTL_CONTRACT=1 npm run test -- test/contract
