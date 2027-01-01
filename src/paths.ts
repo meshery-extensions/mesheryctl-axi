@@ -4,6 +4,7 @@ export const API = {
   designs: 'api/pattern',
   models: 'api/registry/models',
   components: 'api/registry/components',
+  relationships: 'api/registry/relationships',
   workspaces: 'api/workspaces',
   organizations: 'api/identity/orgs',
   /** Unauthenticated version probe used for structured system status. */

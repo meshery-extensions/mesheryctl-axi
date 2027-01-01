@@ -6,6 +6,7 @@ export type SuggestionContext = {
     | 'design'
     | 'model'
     | 'component'
+    | 'relationship'
     | 'workspace'
     | 'environment'
     | 'organization';
@@ -135,6 +136,10 @@ export function getSuggestions(ctx: SuggestionContext): string[] {
     case 'component':
       if (action === 'list') hints.push('mesheryctl-axi component view <name>');
       else hints.push('mesheryctl-axi component list');
+      break;
+    case 'relationship':
+      if (action === 'list') hints.push('mesheryctl-axi relationship view <id>');
+      else hints.push('mesheryctl-axi relationship list');
       break;
   }
 

@@ -325,6 +325,7 @@ mesheryctl-axi system status|context|signup
 mesheryctl-axi design list|view|content|import|evaluate|deploy|undeploy
 mesheryctl-axi model list|view|content
 mesheryctl-axi component list|view
+mesheryctl-axi relationship list|view
 mesheryctl-axi organization list
 mesheryctl-axi workspace list|view
 mesheryctl-axi environment list|view
