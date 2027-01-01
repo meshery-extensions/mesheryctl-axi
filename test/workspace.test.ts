@@ -257,6 +257,44 @@ describe('workspace view', () => {
     });
   });
 
+  it.each([
+    ['a body with no workspaces array', { totalCount: 3 }],
+    ['a null workspaces array', { workspaces: null, total_count: 5 }],
+    ['an error body', { error: 'internal error' }],
+    ['a non-object body', 'internal error'],
+  ])('reports %s from the name search as UNKNOWN, not NOT_FOUND', async (_label, body) => {
+    setServerAuth(fakeAuth);
+    setServerFetcher(async () => jsonResponse(body));
+
+    await expect(workspaceCommand(['view', 'workspace-0', '--orgId', ORG])).rejects.toMatchObject({
+      code: 'UNKNOWN',
+      message: 'Meshery Server returned no workspaces list',
+      suggestions: [`mesheryctl-axi workspace list --orgId ${ORG}`],
+    });
+  });
+
+  it('reports a null row in the name search as a malformed workspace, not a TypeError', async () => {
+    setServerAuth(fakeAuth);
+    setServerFetcher(async () =>
+      jsonResponse({ totalCount: 2, workspaces: [null, apiWorkspace(0)] }),
+    );
+
+    await expect(workspaceCommand(['view', 'workspace-0', '--orgId', ORG])).rejects.toMatchObject({
+      code: 'UNKNOWN',
+      message: 'Meshery Server returned a malformed workspace',
+      suggestions: [`mesheryctl-axi workspace list --orgId ${ORG}`],
+    });
+  });
+
+  it('still reports NOT_FOUND when the server omits an empty workspaces array', async () => {
+    setServerAuth(fakeAuth);
+    setServerFetcher(async () => jsonResponse({ page: 0, pageSize: 100, totalCount: 0 }));
+
+    await expect(workspaceCommand(['view', 'missing', '--orgId', ORG])).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+  });
+
   it('requires an id or name and a UUID --orgId', async () => {
     await expect(workspaceCommand(['view', '--orgId', ORG])).rejects.toMatchObject({
       code: 'VALIDATION_ERROR',

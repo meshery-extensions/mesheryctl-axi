@@ -89,12 +89,6 @@ function requireOrgId(args: string[], command: string): string {
   return orgId;
 }
 
-function workspacesFrom(payload: Record<string, unknown>): Record<string, unknown>[] {
-  return Array.isArray(payload['workspaces'])
-    ? (payload['workspaces'] as Record<string, unknown>[])
-    : [];
-}
-
 async function listWorkspaces(args: string[]): Promise<string> {
   const schema = selectFields(args, listSchema, viewSchema, 'workspace list');
   const orgId = requireOrgId(args, 'workspace list');
@@ -168,7 +162,13 @@ async function viewByName(name: string, orgId: string): Promise<Record<string, u
       path: API.workspaces,
       query: { orgId, search: name, page, pagesize: 100 },
     });
-    const items = workspacesFrom(payload);
+    // A malformed page is an UNKNOWN error, never "no workspace with that name".
+    const items = listRows(payload, {
+      keys: ['workspaces'],
+      plural: 'workspaces',
+      singular: 'workspace',
+      retry: `mesheryctl-axi workspace list --orgId ${orgId}`,
+    });
     found.push(...items);
     if (nextPage(page, 100, items.length, listTotal(payload)) === undefined) break;
   }
