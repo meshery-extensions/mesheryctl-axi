@@ -7,7 +7,7 @@ import {
 } from '../args.js';
 import { AxiError } from '../errors.js';
 import { selectFields, selectViewFields } from '../fields.js';
-import { listRows } from '../list-rows.js';
+import { isRecord, listRows } from '../list-rows.js';
 import { API } from '../paths.js';
 import { listQueryFromFlags, listTotal, nextPage, serverGetJson } from '../server.js';
 import { getSuggestions, suggestionValue } from '../suggestions.js';
@@ -75,25 +75,19 @@ const viewSchema: FieldDef[] = [
   field('schemaVersion'),
 ];
 
-function asRecord(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
-}
-
 function normalizeRelationship(item: Record<string, unknown>): Record<string, unknown> {
-  const model = asRecord(item['model']);
-  const metadata = asRecord(item['metadata']);
+  const model = item['model'];
+  const metadata = item['metadata'];
   return {
     id: item['id'],
     kind: item['kind'],
-    type: item['type'] ?? item['RelationshipType'],
-    subType: item['subType'] ?? item['subtype'],
-    model: model !== undefined ? (model['name'] ?? model['displayName']) : item['model'],
+    type: item['type'],
+    subType: item['subType'],
+    model: isRecord(model) ? model['name'] : undefined,
     version: item['version'],
     status: item['status'],
-    evaluationQuery: item['evaluationQuery'] ?? item['evaluation policy'],
-    description: metadata?.['description'],
+    evaluationQuery: item['evaluationQuery'],
+    description: isRecord(metadata) ? metadata['description'] : undefined,
     schemaVersion: item['schemaVersion'],
   };
 }
