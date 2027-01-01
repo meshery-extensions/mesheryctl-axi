@@ -53,6 +53,18 @@ function isLocalProvider(provider: string): boolean {
   return name === 'local' || name === 'none';
 }
 
+/**
+ * Resolve a meshconfig token location the way mesheryctl does
+ * (Token.GetLocation in mesheryctl/pkg/config/config.go): an absolute
+ * location as-is, "~/x" under the home directory, and anything else
+ * under ~/.meshery.
+ */
+function resolveTokenPath(location: string): string {
+  if (isAbsolute(location)) return location;
+  if (location.startsWith('~/')) return join(homedir(), location.slice(2));
+  return join(homedir(), '.meshery', location);
+}
+
 /** Override with MESHERY_CONFIG / MESHERYCTL_CONFIG. Default: ~/.meshery/config.yaml */
 export function resolveMesheryConfigPath(): string {
   const fromEnv = process.env['MESHERY_CONFIG']?.trim() || process.env['MESHERYCTL_CONFIG']?.trim();
@@ -110,21 +122,39 @@ export async function loadMesheryAuth(
   const tokenName = ctx.token ?? 'default';
   const tokenEntry = (cfg.tokens ?? []).find((t) => t.name === tokenName);
   const location = tokenEntry?.location ?? 'auth.json';
-  const tokenPath = isAbsolute(location) ? location : join(homedir(), '.meshery', location);
+  const tokenPath = resolveTokenPath(location);
 
-  let parsedToken: unknown;
-  try {
-    parsedToken = JSON.parse(await readFile(tokenPath, 'utf8'));
-  } catch {
-    throw new AxiError(`mesheryctl token file missing or invalid: ${tokenPath}`, 'AUTH_REQUIRED', [
+  const invalidTokenFile = (): AxiError =>
+    new AxiError(`mesheryctl token file missing or invalid: ${tokenPath}`, 'AUTH_REQUIRED', [
       'Run `mesheryctl system login` (or provider login) and retry',
     ]);
+
+  let rawToken: string;
+  try {
+    rawToken = await readFile(tokenPath, 'utf8');
+  } catch {
+    throw invalidTokenFile();
+  }
+
+  let parsedToken: unknown;
+  if (rawToken.trim() === '') {
+    // mesheryctl reads a blank token file as an empty Local token when the
+    // current context's provider is Local or None (emptyLocalTokenObject in
+    // mesheryctl/pkg/utils/auth.go); for any other provider it is invalid.
+    if (typeof ctx.provider !== 'string' || !isLocalProvider(ctx.provider)) {
+      throw invalidTokenFile();
+    }
+    parsedToken = { token: '', 'meshery-provider': 'Local' } satisfies MesheryTokenFile;
+  } else {
+    try {
+      parsedToken = JSON.parse(rawToken);
+    } catch {
+      throw invalidTokenFile();
+    }
   }
 
   if (!parsedToken || typeof parsedToken !== 'object' || Array.isArray(parsedToken)) {
-    throw new AxiError(`mesheryctl token file missing or invalid: ${tokenPath}`, 'AUTH_REQUIRED', [
-      'Run `mesheryctl system login` (or provider login) and retry',
-    ]);
+    throw invalidTokenFile();
   }
   const tokenObj = parsedToken as MesheryTokenFile;
 
