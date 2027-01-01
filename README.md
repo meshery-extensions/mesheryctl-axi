@@ -132,6 +132,7 @@ npx -y mesheryctl-axi design list
 npx -y mesheryctl-axi model list
 npx -y mesheryctl-axi model list --count
 npx -y mesheryctl-axi component list
+npx -y mesheryctl-axi relationship list --model kubernetes --kind edge
 npx -y mesheryctl-axi organization list
 npx -y mesheryctl-axi workspace list --orgId <org-id>
 npx -y mesheryctl-axi environment list --orgId <org-id>
@@ -147,6 +148,11 @@ ambiguous name returns one `view` command per match. `environment list` wraps
 an id or an exact name resolved from that list, because
 `mesheryctl environment view` takes no id and prompts when an organization
 has more than one environment.
+
+`relationship list` filters by `--model`, `--kind`, `--type`, and `--subtype`.
+`relationship view` takes only an exact ID from that list and also reads the
+Server API, because `mesheryctl relationship view` prompts when a model has more
+than one relationship.
 
 `design view` accepts a name or ID prefix as a positional argument. To fetch
 metadata without listing designs, omit that argument and pass the full UUID
@@ -283,7 +289,7 @@ content-first home from step 2 as the agent's first call.
 
 Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md), and sign off your commits ([DCO](https://docs.meshery.io/project/contributing#signing-off-on-commits-developer-certificate-of-origin)). New to Meshery? Start with the [Newcomers' Guide](https://layer5.io/community/newcomers) and say hello in the [community Slack](https://slack.meshery.io).
 
-List commands use the authenticated Meshery Server API while `mesheryctl` list output remains human-oriented; view and content commands continue to use the CLI's supported structured output. The initial npm release roadmap is documented in [#12](https://github.com/meshery-extensions/mesheryctl-axi/issues/12). Issues labelled [`good first issue`](https://github.com/meshery-extensions/mesheryctl-axi/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) are a good place to start.
+List commands use the authenticated Meshery Server API while `mesheryctl` list output remains human-oriented; view and content commands use the CLI's supported structured output, except where it would prompt (for example `relationship view`, which reads the Server API). The initial npm release roadmap is documented in [#12](https://github.com/meshery-extensions/mesheryctl-axi/issues/12). Issues labelled [`good first issue`](https://github.com/meshery-extensions/mesheryctl-axi/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) are a good place to start.
 
 Contributors can run these commands from a source checkout:
 
@@ -325,6 +331,7 @@ mesheryctl-axi system status|context|signup
 mesheryctl-axi design list|view|content|import|evaluate|deploy|undeploy
 mesheryctl-axi model list|view|content
 mesheryctl-axi component list|view
+mesheryctl-axi relationship list|view
 mesheryctl-axi organization list
 mesheryctl-axi workspace list|view
 mesheryctl-axi environment list|view
