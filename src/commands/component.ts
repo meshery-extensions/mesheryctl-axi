@@ -1,4 +1,5 @@
 import {
+  flagValue,
   getSinglePositional,
   hasHelpFlag,
   rejectPositionals,
@@ -11,7 +12,7 @@ import { asObject, mesheryctlJson, mesheryctlViewArgv } from '../mesheryctl.js';
 import { API } from '../paths.js';
 import { viewResolvingName, type NameLookup } from '../resolve.js';
 import { listQueryFromFlags, listTotal, nextPage, serverGetJson } from '../server.js';
-import { getSuggestions } from '../suggestions.js';
+import { getSuggestions, suggestionFlag } from '../suggestions.js';
 import {
   emptyState,
   field,
@@ -23,8 +24,17 @@ import {
   type FieldDef,
 } from '../toon.js';
 
+const LIST_VALUE_FLAGS = [
+  '--page',
+  '--pagesize',
+  '--limit',
+  '--fields',
+  '--model',
+  '--search',
+] as const;
+
 export const COMPONENT_FLAGS: Record<string, readonly string[]> = {
-  list: ['--page', '--pagesize', '--limit', '--fields', '--full'],
+  list: [...LIST_VALUE_FLAGS, '--full'],
   view: ['--fields', '--full'],
 };
 
@@ -32,11 +42,12 @@ export const COMPONENT_HELP = `usage: mesheryctl-axi component <subcommand>
 subcommands[2]:
   list, view
 flags{list}:
-  --page, --pagesize, --limit, --fields, --full
+  --model, --search, --page, --pagesize, --limit, --fields, --full
 flags{view}:
   --fields, --full
 examples:
   mesheryctl-axi component list
+  mesheryctl-axi component list --model kubernetes --search Pod
   mesheryctl-axi component view <name|id>
 `;
 
@@ -104,12 +115,25 @@ const componentLookup: NameLookup = {
   },
 };
 
+/** Server API path for the components of every model, or of one model. */
+function componentsPath(model: string | undefined): string {
+  return model === undefined
+    ? API.components
+    : `${API.models}/${encodeURIComponent(model)}/components`;
+}
+
 async function listComponents(args: string[]): Promise<string> {
   const schema = selectFields(args, listSchema, viewSchema, 'component list');
   const q = listQueryFromFlags(args);
+  const model = flagValue(args, '--model', 'component list');
+  const search = flagValue(args, '--search', 'component list');
+  const filterFlags = [
+    ...(model === undefined ? [] : [suggestionFlag('--model', model)]),
+    ...(search === undefined ? [] : [suggestionFlag('--search', search)]),
+  ];
   const payload = await serverGetJson<Record<string, unknown>>({
-    path: API.components,
-    query: { page: q.page, pagesize: q.pagesize },
+    path: componentsPath(model),
+    query: { page: q.page, pagesize: q.pagesize, search },
   });
   const rows = listRows(payload, {
     keys: ['components'],
@@ -127,9 +151,14 @@ async function listComponents(args: string[]): Promise<string> {
       getSuggestions({
         domain: 'component',
         action: 'list',
-        isEmpty,
+        // Past the last page the filters did match something.
+        isEmpty: isEmpty && !(filterFlags.length > 0 && total),
+        filtered: filterFlags.length > 0,
         nextPage: nextPage(q.page, q.pagesize, items.length, total),
-        nextPageFlags: q.pagesize === 10 ? [] : ['--pagesize', String(q.pagesize)],
+        nextPageFlags: [
+          ...filterFlags,
+          ...(q.pagesize === 10 ? [] : ['--pagesize', String(q.pagesize)]),
+        ],
       }),
     ),
   ]);
@@ -161,11 +190,7 @@ export async function componentCommand(args: string[]): Promise<string> {
   switch (sub) {
     case 'list':
       rejectUnknownFlags(args.slice(1), COMPONENT_FLAGS.list, 'component', 'list');
-      rejectPositionals(
-        args.slice(1),
-        ['--page', '--pagesize', '--limit', '--fields'],
-        'component list',
-      );
+      rejectPositionals(args.slice(1), LIST_VALUE_FLAGS, 'component list');
       return listComponents(args.slice(1));
     case 'view':
       rejectUnknownFlags(args.slice(1), COMPONENT_FLAGS.view, 'component', 'view');

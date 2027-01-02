@@ -12,6 +12,8 @@ export type SuggestionContext = {
     | 'organization';
   action: string;
   isEmpty?: boolean;
+  /** The list was narrowed by a filter, so an empty result does not mean there are no resources. */
+  filtered?: boolean;
   nextPage?: number;
   nextPageFlags?: readonly string[];
   /** Concrete resource name or ID to put in suggestions instead of <name>. */
@@ -31,6 +33,11 @@ export function suggestionValue(value: string): string {
   return /^[A-Za-z0-9._:/-]+$/.test(value) ? value : `'${value.replaceAll("'", `'\\''`)}'`;
 }
 
+/** A flag and its value for a suggested command; a value starting with `-` needs the `=` form. */
+export function suggestionFlag(flag: string, value: string): string {
+  return `${flag}${value.startsWith('-') ? '=' : ' '}${suggestionValue(value)}`;
+}
+
 /** Contextual next-step suggestions for help[] on success. */
 export function getSuggestions(ctx: SuggestionContext): string[] {
   const { domain, action, isEmpty, nextPage, nextPageFlags = [] } = ctx;
@@ -48,7 +55,11 @@ export function getSuggestions(ctx: SuggestionContext): string[] {
   }
 
   if (isEmpty) {
-    hints.push(`No ${domain} resources found - create one with mesheryctl or Meshery UI`);
+    hints.push(
+      ctx.filtered
+        ? `No ${domain} matches these filters`
+        : `No ${domain} resources found - create one with mesheryctl or Meshery UI`,
+    );
   }
 
   switch (domain) {

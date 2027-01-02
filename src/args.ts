@@ -20,6 +20,19 @@ export function getFlag(args: string[], name: string): string | undefined {
   return undefined;
 }
 
+/** A value flag's value, or VALIDATION_ERROR when the flag is given without one. */
+export function flagValue(args: string[], flag: string, command: string): string | undefined {
+  const given = args.some((arg) => arg === flag || arg.startsWith(`${flag}=`));
+  if (!given) return undefined;
+  const value = getFlag(args, flag)?.trim();
+  if (!value) {
+    throw new AxiError(`${flag} requires a value`, 'VALIDATION_ERROR', [
+      `mesheryctl-axi ${command} ${flag} <value>`,
+    ]);
+  }
+  return value;
+}
+
 /** Get all values for repeatable flags, including comma-separated values. */
 export function getFlagValues(args: string[], names: readonly string[]): string[] {
   const values: string[] = [];
