@@ -1,4 +1,5 @@
 import {
+  flagValue,
   getFlag,
   getSinglePositional,
   hasFlag,
@@ -13,7 +14,7 @@ import { asObject, mesheryctlExec, mesheryctlJson, mesheryctlViewArgv } from '..
 import { API } from '../paths.js';
 import { viewResolvingName, type NameLookup } from '../resolve.js';
 import { listQueryFromFlags, listTotal, nextPage, serverGetJson } from '../server.js';
-import { getSuggestions } from '../suggestions.js';
+import { getSuggestions, suggestionFlag } from '../suggestions.js';
 import {
   emptyState,
   encodeTotal,
@@ -27,7 +28,7 @@ import {
 } from '../toon.js';
 
 export const MODEL_FLAGS: Record<string, readonly string[]> = {
-  list: ['--page', '--pagesize', '--limit', '--count', '--fields', '--full'],
+  list: ['--search', '--page', '--pagesize', '--limit', '--count', '--fields', '--full'],
   view: ['--fields', '--full'],
   content: ['--format'],
 };
@@ -36,16 +37,17 @@ export const MODEL_HELP = `usage: mesheryctl-axi model <subcommand>
 subcommands[3]:
   list, view, content
 flags{list}:
-  --page, --pagesize, --limit, --count, --fields, --full
+  --search, --page, --pagesize, --limit, --count, --fields, --full
 flags{view}:
   --fields, --full
 flags{content}:
   --format yaml|json (default json)
 notes:
-  list --count prints only the total number of models
+  list --count prints only the total number of models (with --search, of matching models)
   content returns schema-faithful YAML/JSON — never TOON
 examples:
   mesheryctl-axi model list
+  mesheryctl-axi model list --search kubernetes
   mesheryctl-axi model view <name|id>
   mesheryctl-axi model content <name|id> --format json
 `;
@@ -124,6 +126,8 @@ function modelLookup(command: string): NameLookup {
 async function listModels(args: string[]): Promise<string> {
   const schema = selectFields(args, listSchema, viewSchema, 'model list');
   const q = listQueryFromFlags(args);
+  const search = flagValue(args, '--search', 'model list');
+  const filterFlags = search === undefined ? [] : [suggestionFlag('--search', search)];
   // --count is a bare flag. --count=true passes flag validation, but hasFlag does
   // not see it, so the full list would be printed without a word.
   const countValue = args.find((arg) => arg.startsWith('--count='));
@@ -135,11 +139,11 @@ async function listModels(args: string[]): Promise<string> {
     );
   }
   if (hasFlag(args, '--count')) {
-    return countModels();
+    return countModels(search);
   }
   const payload = await serverGetJson<Record<string, unknown>>({
     path: API.models,
-    query: { page: q.page, pagesize: q.pagesize },
+    query: { page: q.page, pagesize: q.pagesize, search },
   });
   const rows = listRows(payload, {
     keys: ['models'],
@@ -157,19 +161,24 @@ async function listModels(args: string[]): Promise<string> {
       getSuggestions({
         domain: 'model',
         action: 'list',
-        isEmpty,
+        // Past the last page the filters did match something.
+        isEmpty: isEmpty && !(filterFlags.length > 0 && total),
+        filtered: filterFlags.length > 0,
         nextPage: nextPage(q.page, q.pagesize, items.length, total),
-        nextPageFlags: q.pagesize === 10 ? [] : ['--pagesize', String(q.pagesize)],
+        nextPageFlags: [
+          ...filterFlags,
+          ...(q.pagesize === 10 ? [] : ['--pagesize', String(q.pagesize)]),
+        ],
       }),
     ),
   ]);
 }
 
 /** Only the total, so an agent does not pay for a page of rows it did not ask for. */
-async function countModels(): Promise<string> {
+async function countModels(search: string | undefined): Promise<string> {
   const payload = await serverGetJson<Record<string, unknown>>({
     path: API.models,
-    query: { page: 0, pagesize: 1 },
+    query: { page: 0, pagesize: 1, search },
   });
   const total = listTotal(payload);
   if (total === undefined) {
@@ -177,7 +186,14 @@ async function countModels(): Promise<string> {
   }
   return renderOutput([
     encodeTotal(total),
-    renderHelp(getSuggestions({ domain: 'model', action: 'list', isEmpty: total === 0 })),
+    renderHelp(
+      getSuggestions({
+        domain: 'model',
+        action: 'list',
+        isEmpty: total === 0,
+        filtered: search !== undefined,
+      }),
+    ),
   ]);
 }
 
@@ -227,7 +243,7 @@ export async function modelCommand(args: string[]): Promise<string> {
       rejectUnknownFlags(args.slice(1), MODEL_FLAGS.list, 'model', 'list');
       rejectPositionals(
         args.slice(1),
-        ['--page', '--pagesize', '--limit', '--fields'],
+        ['--search', '--page', '--pagesize', '--limit', '--fields'],
         'model list',
       );
       return listModels(args.slice(1));

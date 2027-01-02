@@ -131,7 +131,7 @@ npx -y mesheryctl-axi connection list --full
 npx -y mesheryctl-axi design list
 npx -y mesheryctl-axi model list
 npx -y mesheryctl-axi model list --count
-npx -y mesheryctl-axi component list
+npx -y mesheryctl-axi component list --model kubernetes --search Pod
 npx -y mesheryctl-axi relationship list --model kubernetes --kind edge
 npx -y mesheryctl-axi organization list
 npx -y mesheryctl-axi workspace list --orgId <org-id>
@@ -148,6 +148,10 @@ ambiguous name returns one `view` command per match. `environment list` wraps
 an id or an exact name resolved from that list, because
 `mesheryctl environment view` takes no id and prompts when an organization
 has more than one environment.
+
+`component list` filters by `--model` (the exact model name) and `--search`, and
+`model list` by `--search`. Search matches part of a name, as in
+`mesheryctl component search` and `mesheryctl model search`.
 
 `relationship list` filters by `--model`, `--kind`, `--type`, and `--subtype`.
 `relationship view` takes only an exact ID from that list and also reads the

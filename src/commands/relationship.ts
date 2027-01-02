@@ -1,5 +1,5 @@
 import {
-  getFlag,
+  flagValue,
   getSinglePositional,
   hasHelpFlag,
   rejectPositionals,
@@ -90,19 +90,6 @@ function normalizeRelationship(item: Record<string, unknown>): Record<string, un
     description: isRecord(metadata) ? metadata['description'] : undefined,
     schemaVersion: item['schemaVersion'],
   };
-}
-
-/** A value flag's value, or VALIDATION_ERROR when the flag is given without one. */
-function flagValue(args: string[], flag: string, command: string): string | undefined {
-  const given = args.some((arg) => arg === flag || arg.startsWith(`${flag}=`));
-  if (!given) return undefined;
-  const value = getFlag(args, flag)?.trim();
-  if (!value) {
-    throw new AxiError(`${flag} requires a value`, 'VALIDATION_ERROR', [
-      `mesheryctl-axi ${command} ${flag} <value>`,
-    ]);
-  }
-  return value;
 }
 
 /** Server API path for the relationships of every model, or of one model. */
