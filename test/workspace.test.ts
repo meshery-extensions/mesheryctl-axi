@@ -260,6 +260,8 @@ describe('workspace view', () => {
   it.each([
     ['a body with no workspaces array', { totalCount: 3 }],
     ['a null workspaces array', { workspaces: null, total_count: 5 }],
+    ['an object instead of a list with a zero total', { totalCount: 0, workspaces: {} }],
+    ['a false value instead of a list with a zero total', { total_count: 0, workspaces: false }],
     ['an error body', { error: 'internal error' }],
     ['a non-object body', 'internal error'],
   ])('reports %s from the name search as UNKNOWN, not NOT_FOUND', async (_label, body) => {
@@ -286,9 +288,30 @@ describe('workspace view', () => {
     });
   });
 
-  it('still reports NOT_FOUND when the server omits an empty workspaces array', async () => {
+  it('rejects a malformed second page even after finding an exact match', async () => {
     setServerAuth(fakeAuth);
-    setServerFetcher(async () => jsonResponse({ page: 0, pageSize: 100, totalCount: 0 }));
+    const firstPage = Array.from({ length: 100 }, (_, i) => apiWorkspace(i));
+    setServerFetcher(async (url) =>
+      jsonResponse(
+        new URL(url).searchParams.get('page') === '0'
+          ? { totalCount: 101, workspaces: firstPage }
+          : { totalCount: 0, workspaces: {} },
+      ),
+    );
+
+    await expect(workspaceCommand(['view', 'workspace-0', '--orgId', ORG])).rejects.toMatchObject({
+      code: 'UNKNOWN',
+      suggestions: [`mesheryctl-axi workspace list --orgId ${ORG}`],
+    });
+  });
+
+  it.each([
+    ['missing', { totalCount: 0 }],
+    ['null', { totalCount: 0, workspaces: null }],
+    ['empty', { workspaces: [] }],
+  ])('reports NOT_FOUND for a %s list in an empty result', async (_label, body) => {
+    setServerAuth(fakeAuth);
+    setServerFetcher(async () => jsonResponse(body));
 
     await expect(workspaceCommand(['view', 'missing', '--orgId', ORG])).rejects.toMatchObject({
       code: 'NOT_FOUND',
