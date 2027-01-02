@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 interface PackageJson {
@@ -38,7 +38,9 @@ describe('npm packaging', () => {
       if (!script) {
         continue;
       }
-      const referenced = script.match(/\.\/[\w./-]+/g) ?? [];
+      // Relative paths with or without a leading `./`, e.g.
+      // `node ./scripts/x.cjs` and `node scripts/x.cjs`.
+      const referenced = script.match(/(?:\.\/)?[\w.-]+(?:\/[\w.-]+)+/g) ?? [];
       for (const path of referenced) {
         expect(isPackaged(path), `${name} references unpackaged ${path}`).toBe(true);
       }
@@ -48,6 +50,13 @@ describe('npm packaging', () => {
   it('ships the bin entry point', () => {
     for (const target of Object.values(packageJson.bin ?? {})) {
       expect(isPackaged(target), `bin target ${target} is not packaged`).toBe(true);
+      // The allowlist alone would accept a typo under `dist/`; the target
+      // must exist, either built or as the TypeScript source it builds
+      // from (so the suite also passes before `npm run build`).
+      const built = existsSync(new URL(`../${target}`, import.meta.url));
+      const source = target.replace(/^dist\//, '').replace(/\.js$/, '.ts');
+      const hasSource = existsSync(new URL(`../${source}`, import.meta.url));
+      expect(built || hasSource, `bin target ${target} does not exist`).toBe(true);
     }
   });
 });
