@@ -20,11 +20,16 @@ if (!fs.existsSync(binDir) || !fs.existsSync(targetAbs)) {
   process.exit(0);
 }
 
+// Link via a temporary path and rename over `.bin/tsc` only on success, so
+// a failed symlink leaves the existing shim in place instead of deleting it.
+const tmpPath = path.join(binDir, `.tsc-link-${process.pid}`);
 try {
-  fs.rmSync(linkPath, { force: true });
-  fs.symlinkSync(path.join('..', 'typescript', 'bin', 'tsc'), linkPath);
+  fs.rmSync(tmpPath, { force: true });
+  fs.symlinkSync(path.join('..', 'typescript', 'bin', 'tsc'), tmpPath);
+  fs.renameSync(tmpPath, linkPath);
 } catch (error) {
   // Best-effort: creating a symlink needs extra rights on Windows (EPERM),
   // and that must not fail `npm ci` in a checkout.
+  fs.rmSync(tmpPath, { force: true });
   console.warn(`link-tsc: could not relink .bin/tsc (${error.code || error.message}); continuing`);
 }
