@@ -89,12 +89,6 @@ function requireOrgId(args: string[], command: string): string {
   return orgId;
 }
 
-function workspacesFrom(payload: Record<string, unknown>): Record<string, unknown>[] {
-  return Array.isArray(payload['workspaces'])
-    ? (payload['workspaces'] as Record<string, unknown>[])
-    : [];
-}
-
 async function listWorkspaces(args: string[]): Promise<string> {
   const schema = selectFields(args, listSchema, viewSchema, 'workspace list');
   const orgId = requireOrgId(args, 'workspace list');
@@ -163,12 +157,23 @@ async function viewById(id: string, orgId: string): Promise<Record<string, unkno
 async function viewByName(name: string, orgId: string): Promise<Record<string, unknown>> {
   // search is a substring match, so read every page before judging uniqueness.
   const found: Record<string, unknown>[] = [];
+  const retry = `mesheryctl-axi workspace list --orgId ${orgId}`;
   for (let page = 0; ; page++) {
     const payload = await serverGetJson<Record<string, unknown>>({
       path: API.workspaces,
       query: { orgId, search: name, page, pagesize: 100 },
     });
-    const items = workspacesFrom(payload);
+    // A zero total permits an omitted or null list, not an explicitly malformed one.
+    const rows = payload?.['workspaces'];
+    if (rows != null && !Array.isArray(rows)) {
+      throw new AxiError('Meshery Server returned no workspaces list', 'UNKNOWN', [retry]);
+    }
+    const items = listRows(payload, {
+      keys: ['workspaces'],
+      plural: 'workspaces',
+      singular: 'workspace',
+      retry,
+    });
     found.push(...items);
     if (nextPage(page, 100, items.length, listTotal(payload)) === undefined) break;
   }
@@ -176,9 +181,7 @@ async function viewByName(name: string, orgId: string): Promise<Record<string, u
     (item) => String(item['name'] ?? '').toLowerCase() === name.toLowerCase(),
   );
   if (matches.length === 0) {
-    throw new AxiError(`No workspace found with name: ${name}`, 'NOT_FOUND', [
-      `mesheryctl-axi workspace list --orgId ${orgId}`,
-    ]);
+    throw new AxiError(`No workspace found with name: ${name}`, 'NOT_FOUND', [retry]);
   }
   if (matches.length > 1) {
     throw new AxiError(
