@@ -35,7 +35,7 @@
     "test:watch": "vitest",
     "dev": "tsx bin/mesheryctl-axi.ts",
     "prepublishOnly": "npm run build",
-    "postinstall": "node ./scripts/link-tsc.cjs",
+    "prepare": "node ./scripts/link-tsc.cjs",
     "lint": "node --require ./scripts/typescript6-resolve.cjs ./node_modules/eslint/bin/eslint.js .",
     "lint:fix": "node --require ./scripts/typescript6-resolve.cjs ./node_modules/eslint/bin/eslint.js . --fix",
     "format:check": "node --require ./scripts/typescript6-resolve.cjs ./node_modules/prettier/bin/prettier.cjs --check \"**/*.{ts,tsx,md}\"",
