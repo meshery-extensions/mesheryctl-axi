@@ -5,6 +5,7 @@ import { designCommand } from '../src/commands/design.js';
 import { environmentCommand } from '../src/commands/environment.js';
 import { modelCommand } from '../src/commands/model.js';
 import { organizationCommand } from '../src/commands/organization.js';
+import { relationshipCommand } from '../src/commands/relationship.js';
 import { setupCommand } from '../src/commands/setup.js';
 import { systemCommand } from '../src/commands/system.js';
 import { workspaceCommand } from '../src/commands/workspace.js';
@@ -36,6 +37,8 @@ describe('-h prints help without running the command', () => {
     ['connection', connectionCommand, ['list', '-h']],
     ['model', modelCommand, ['view', 'demo', '-h']],
     ['component', componentCommand, ['view', 'demo', '-h']],
+    ['relationship', relationshipCommand, ['list', '-h']],
+    ['relationship', relationshipCommand, ['view', 'demo', '-h']],
     ['system', systemCommand, ['status', '-h']],
     ['system', systemCommand, ['context', '-h']],
     ['organization', organizationCommand, ['list', '-h']],
